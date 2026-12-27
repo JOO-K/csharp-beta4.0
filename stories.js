@@ -10,7 +10,7 @@
      (+ badge = add), then friends with an unseen story (gold → pink ring),
      then seen ones (grey ring), then friends with none (no ring, a tap opens
      the thread as before).
-   · YOUR story = `sd-stories-v1`.mine (the sddev: shim prefixes the key),
+   · YOUR story = `sd-stories-v1`.mine (the sdbeta: shim prefixes the key),
      items older than 24h drop off. Added from: the + (`openPicker`: your
      reviews, albums, artists), the share sheet's "Your story" bubble
      (`sdStoryAdd(job.dm)`, share.js — a passed-on review becomes a REPOST),

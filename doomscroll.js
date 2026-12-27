@@ -134,10 +134,10 @@
     vol: (window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 1 : 0.25,
     parts: [],                              // the level line's sparkles
     songSort: store.get(SORT_KEY, 'popular') === 'order' ? 'order' : 'popular',
-    mode: 'foryou',                         // 'foryou' (onboarding's genres) · 'genres' (the sheet's picks) · 'all' · 'disco' (12-01)
+    mode: 'foryou',                         // 'foryou' (onboarding's genres) · 'genres' (the sheet's picks) · 'pick' (the picker's) · 'all' · 'disco' (12-01)
+    pick: null,                             // mode 'pick': { tab, w, sub, list } — a vibe / genre / decade (picks.js)
     disco: null,                            // mode 'disco': { name, list } — an artist's albums in release order
     genres: [],                             // the sheet's committed picks (mode 'genres')
-    gpick: new Set(), gopen: new Set(),     // the sheet's working picks / expanded mains
     resume: null,                           // where to land when Back returns from the album page
     gfTok: 0, fxTok: 0,                               // the latest genre pick (a slow fetch for an older one is dropped)
     promos: (() => { try { return localStorage.getItem('sd-doom-promos') === '1'; } catch (e) { return false; } })(),   // artist promos every 4th card (12-10, promos.js)
@@ -234,6 +234,7 @@
      (window.sdGenreList, 11-06) with its own mode, picks and fresh-order tag. */
   function listFor(mode = DS.mode, genres = DS.genres, tag = 'ds') {
     if (mode === 'disco' && tag === 'ds' && DS.disco) return DS.disco.list.slice();   // release order, never shuffled
+    if (mode === 'pick' && tag === 'ds' && DS.pick) return (DS.pick.list || []).slice();
     const byReviews = (a, b) => window.sdFresh.score(b, tag) - window.sdFresh.score(a, tag);   // fresh order, not review count
     const picks = mode === 'genres' ? genres : mode === 'foryou' ? tasteGenres() : [];
     if (!picks.length) return allAlbums().sort(byReviews);
@@ -380,7 +381,8 @@
   const activePicks = () => DS.mode === 'genres' ? DS.genres : DS.mode === 'foryou' ? tasteGenres() : [];
   const genreLabel = () => DS.mode === 'disco' && DS.disco ? DS.disco.name : DS.mode === 'genres' && DS.genres.length
     ? DS.genres[0] + (DS.genres.length > 1 ? ' +' + (DS.genres.length - 1) : '')
-    : DS.mode === 'all' ? 'Everything' : 'For You';
+    : DS.mode === 'pick' && DS.pick ? DS.pick.sub || DS.pick.w
+    : DS.mode === 'all' ? 'Everything' : 'Popular';   // csharp-beta 12-26: the website Discover's name for this feed (mode is still 'foryou')
 
   /* ── Deezer album id ──────────────────────────────────────────────────────
      Uses app.js's sdDzAlbumId when the build has it; otherwise its own match:
@@ -441,11 +443,19 @@
     heart: '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 2.9 1.4-1.8 3-2.9 5-2.9 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>',
     cmt: '<svg viewBox="0 0 24 24"><path d="M6.5 5.5h11A1.5 1.5 0 0 1 19 7v8.5a1.5 1.5 0 0 1-1.5 1.5h-5l-4 3.2V17H6.5A1.5 1.5 0 0 1 5 15.5V7a1.5 1.5 0 0 1 1.5-1.5z"/></svg>',
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    // quick review: a bare + (12-26), drawn 1.2 low so its foot is level with the Reviews bubble's tail
+    qrev: '<svg viewBox="0 0 24 24"><path d="M12 6.2v14M5 13.2h14"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     quote: '<svg viewBox="0 0 24 24"><path d="M5.5 4.5h13A1.5 1.5 0 0 1 20 6v9a1.5 1.5 0 0 1-1.5 1.5H13l-4.5 3.5v-3.5h-3A1.5 1.5 0 0 1 4 15V6a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg>',
     disc: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 5.8a6.2 6.2 0 0 1 6.2 6.2"/></svg>',
     genre: '<svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
     swap: '<svg viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    chevL: '<svg class="pk-arr is-l" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>',   // the side the icons stand on (12-26: an arrow with no tail)
+    chevR: '<svg class="pk-arr is-r" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>',
+    plane: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3 10.2 13.8"/><path d="M21.5 3 14.8 21l-4.6-7.2L3 9.3z"/></svg>',   // screens.js's .v3-bubble--dm
+    find: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    caret: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>',   // the website Discover's (web/swipe.js paintBtn)
     arrow: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',   // 12-11: the one-hand switch is just an arrow
     // the app's own Listened / Listen later glyphs (SD_LINE_ICONS ear / clock, screens.js)
     ear: '<svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>',
@@ -467,13 +477,14 @@
              the upper right again instead of having modes inside genres". The
              Deezer credit stays gone. -->
         <div class="ds-topl">
-          <button class="ds-genbtn${DS.mode === 'genres' ? ' on' : ''}" aria-label="Genres" onclick="event.stopPropagation(); sdDoomGenreSheet()">${ICO.genre}<span>${esc(genreLabel())}</span></button>
+          <button class="ds-genbtn" aria-haspopup="dialog" onclick="event.stopPropagation(); sdDoomGenreSheet()">${btnInner(false)}</button>
         </div>
         <div class="ds-topr">
-          <!-- csharpdeveloper (Eric 11-25): Lyrics went back into the Genres
-               sheet; this spot is the ONE-HAND switch, which moves the icon
-               column to the other wall (sdDoomSide, kept in sd-doom-side). -->
-          <button class="ds-modebtn ds-sidebtn" aria-label="Move the icons to the other side" onclick="event.stopPropagation(); sdDoomSide()">${ICO.arrow}<b class="ds-sidew"><i class="to-l">Left</i><i class="to-r">Right</i></b></button>
+          <!-- SEARCH sits here (csharp-beta, Eric 12-26); the Left / Right switch
+               that did moved into the picker's Popular tab. -->
+          <button class="ds-findbtn" aria-label="Search artists, songs and albums" onclick="event.stopPropagation(); sdDoomFind()">${ICO.find}</button>
+          <!-- MESSAGES, right of it (Eric 12-26): the header's paper plane, no bubble. -->
+          <button class="ds-findbtn ds-dmbtn" aria-label="Messages" onclick="event.stopPropagation(); sdDoomDms(this)">${ICO.plane}</button>
         </div>
       </div>
       <div class="ds-scroll"></div>
@@ -492,30 +503,12 @@
       </div>
       <div class="ds-veil" aria-hidden="true" hidden><i class="ds-veil-disc"></i><div class="ds-veil-face"></div></div>
       <div class="ds-fixcd" aria-hidden="true">
+        <canvas class="ds-glow" width="64" height="64"></canvas>
         <div class="ds-fx cur"><div class="ds-disc"><span class="ds-hole"></span></div></div>
         <div class="ds-fx"><div class="ds-disc"><span class="ds-hole"></span></div></div>
         <span class="ds-pause"></span>
       </div>
-      <div class="ds-gsheet ds-gsheet--page" hidden>
-        <div class="ds-gscrim" onclick="event.stopPropagation(); sdDoomGenreClose()"></div>
-        <div class="ds-gpanel" onclick="event.stopPropagation()">
-          <!-- FULL PAGE + SEARCH (Eric 12-01: look up artists and albums in the
-               For You panel, full page instead of a pop up). An artist deals
-               their discography in release order; an album starts there. -->
-          <div class="ds-ghd ds-ghd--page">
-            <button class="ds-gback" aria-label="Close" onclick="sdDoomGenreClose()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-            <b>For You</b>
-            <span class="ds-gsp"></span>
-          </div>
-          <label class="ds-gsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" placeholder="Search artists and albums" autocomplete="off" enterkeyhint="search" oninput="sdDoomSearch(this.value)"></label>
-          <div class="ds-sres" hidden></div>
-          <!-- (Eric 12-11: Lyrics + Player taken off the Genres page; sdDoomBeta('qs'/'cp') still exist) -->
-          <!-- ARTIST PROMOS (Eric 12-10: "turn this on in the genres tab to keep it experimental") -->
-          <label class="ds-gpromo" onclick="event.stopPropagation()"><span><b>Artist promos</b><em>Experimental · a mock album ad every 4 swipes</em></span><input type="checkbox" switch ${DS.promos ? 'checked' : ''} onchange="sdDoomPromos(this.checked)"><i></i></label>
-          <div class="ds-glist"></div>
-          <button class="ds-ggo" onclick="sdDoomGenreCommit()" hidden>Pick genres</button>
-        </div>
-      </div>`;
+      <div class="ds-pick" hidden></div>`;
   }
 
   function discsHtml(r) {
@@ -545,12 +538,16 @@
       `<button class="ds-ss${id === DS.songSort ? ' on' : ''}" data-s="${id}" onclick="event.stopPropagation(); sdDoomSongSort('${id}')">${label}</button>`).join('');
   }
 
-  function railHtml(i, d) {
+  // the streaming icons live in the Songs row (12-26), so they are always level with the Chrono / Popular bubble
+  function svcsHtml(i) {
     const ORDER = ['deezer', 'apple', 'spotify', 'ytmusic'];
     const svc = (typeof SD_SERVICES !== 'undefined' ? SD_SERVICES : [])   // a top-level const: never on window
       .slice().sort((x, y) => ORDER.indexOf(x.id) - ORDER.indexOf(y.id))
       .map(sv => `<button class="ds-svc" aria-label="Open in ${esc(sv.name)}" onclick="event.stopPropagation(); sdDoomService(this, ${i}, '${sv.id}')">${
         typeof svcMarkHtml === 'function' ? svcMarkHtml(sv, 'ds-svc-ico') : ''}</button>`).join('');
+    return `<div class="ds-rail-svcs">${svc}</div>`;
+  }
+  function railHtml(i, d) {
     return `
       <div class="ds-rail">
         <button class="ds-rbtn ds-fav${d.fav ? ' on' : ''}" aria-label="Favorite" onclick="event.stopPropagation(); sdDoomFav(this, ${i})"><b class="ds-likes">${albumLikes(i)}</b>${ICO.heart}<span>Like</span></button>
@@ -559,11 +556,10 @@
         <!-- ONE RAIL (csharpdeveloper, Eric 11-23: "get rid of the quick review
              button … put reviews and share on the right side below listened and
              later with reviews above the share"). The left rail and its Review
-             (+) button are gone; sdDoomReview is kept, unused. -->
+             (+) button are gone; since 12-26 it is back under the friends (qrevHtml). -->
         <button class="ds-rbtn ds-share" aria-label="Share" onclick="event.stopPropagation(); sdDoomShare(this, ${i})">${ICO.share}<span>Share</span></button>
         <!-- Reviews last, its count under the icon (Eric 11-24) — the like count over the heart caps the other end. -->
         <button class="ds-rbtn ds-cmt${(d.text || '').trim() ? ' mine' : ''}" aria-label="Reviews and comments" onclick="event.stopPropagation(); sdDoomReviews(${i})">${ICO.cmt}<span>Reviews</span><b class="ds-rcount">${reviewsN(i)}</b></button>
-        <div class="ds-rail-svcs"><span class="ds-rail-sep"></span>${svc}</div>
       </div>`;
   }
 
@@ -636,23 +632,29 @@
     return [...M.values()].sort((x, y) => rank(x) - rank(y));
   }
   const frPic = u => { try { return typeof feedFace === 'function' ? feedFace(u) : ''; } catch (e) { return ''; } };
-  /* Friend bubbles off (Eric 12-07: get rid of the small friend bubbles next to
-     the big score). Flip to true to bring the ring back. */
-  const SHOW_FRIENDS_RING = false;
+  /* THE FRIENDS' BUBBLES (csharp-beta, Eric 12-26: "up to two friends before it shows
+     the +"). One button, a column: two faces, then +N. placeFriends sets its spot. The
+     12-04 ring round the CD (and its orbit) is in git before this. */
   function friendsColHtml(a, i) {
-    if (!SHOW_FRIENDS_RING) return '';
     const P = friendsOn(a);
     if (!P.length) return '';
-    const shown = P.slice(0, 4), more = P.length - shown.length;
-    return `<div class="ds-friends" data-i="${i}">
-      ${shown.map((p, k) => `<button class="ds-fr-face${p.did.has('review') ? ' is-rev' : ''}" style="z-index:${10 - k};background-image:url('${esc(frPic(p.user))}')" aria-label="${esc(p.user)}" onclick="event.stopPropagation(); sdDoomFriends(${i})"></button>`).join('')}
-      ${more > 0 ? `<button class="ds-fr-face ds-fr-more" aria-label="${more} more friends" onclick="event.stopPropagation(); sdDoomFriends(${i})">${more}+</button>` : ''}
-    </div>`;
+    const more = P.length - 2;
+    return `<button class="ds-friends" aria-label="What your friends did with this album" onclick="event.stopPropagation(); sdDoomFriends(${i})">
+      ${P.slice(0, 2).map(p => `<span class="ds-fr-face" style="background-image:url('${esc(frPic(p.user))}')"></span>`).join('')}${more > 0 ? `<span class="ds-fr-face ds-fr-more">+${more}</span>` : ''}
+    </button>`;
   }
-  /* THE FRIENDS POPUP: Swipe's sheet chrome (the reviews sheet's classes, plus
-     .ds-fsheet), one row per friend — face, name, what they did as chips (the
-     score if they rated), and their review under it, clamped, tap to open. */
-  const DID = { review: 'Reviewed', rated: 'Rated', fav: 'Favorited', listened: 'Listened', later: 'Listen later' };
+  /* QUICK REVIEW (csharp-beta, Eric 12-26): under the friends, its bottom level with the
+     Reviews icon's (placeFriends). Opens the log sheet for this album: score + review. */
+  const qrevHtml = i => `<button class="ds-rbtn ds-orbit ds-qrev" aria-label="Quick review" onclick="event.stopPropagation(); sdDoomReview(this, ${i})">${ICO.qrev}</button>`;
+  /* THE FRIENDS POPUP: the reviews sheet's chrome (+ .ds-fsheet). Its top row sorts
+     it (12-26): Reviews · Favorite · Listened · Listen later, each with its count. */
+  const FR_TABS = [
+    ['review', 'Reviews', '', 'No reviews from friends yet'],
+    ['fav', 'Favorited', 'heart', 'No friends have favorited this yet'],
+    ['listened', 'Listened', 'ear', 'No friends have listened to this yet'],
+    ['later', 'Listen later', 'clock', 'No friends have saved this for later yet'],
+  ];
+  const frIn = (p, t) => t === 'review' ? p.did.has('review') || p.did.has('rated') : p.did.has(t);
   window.sdDoomFriends = function (i) {
     const a = DS.list[i]; if (!a || !DS.root) return;
     let sh = DS.root.querySelector('.ds-fsheet');
@@ -661,20 +663,31 @@
         <div class="ds-rscrim" onclick="event.stopPropagation(); sdDoomFriendsClose()"></div>
         <div class="ds-rpanel">
           <div class="ds-gnub" onclick="sdDoomFriendsClose()"></div>
-          <div class="ds-rhd"><div class="ds-rhd-t"><b>Friends</b><span class="v3-rev-count"></span></div></div>
+          <div class="ds-fr-tabs" role="tablist" aria-label="Friends on this album"></div>
           <div class="ds-rbody ds-fbody"></div>
         </div></div>`);
       sh = DS.root.querySelector('.ds-fsheet');
     }
-    /* REVIEWS AS THE ALBUM PAGE DRAWS THEM (Eric 12-04: "have the reviews look
-       like the ones in the album page"): each friend's review is
+    sh.querySelector('.ds-rpanel')._album = a;   // as the reviews sheet does, for anything that reads the host's album
+    sh._on = { a, P: friendsOn(a) };
+    const first = FR_TABS.find(t => sh._on.P.some(p => frIn(p, t[0]))) || FR_TABS[0];   // Reviews, unless nobody wrote one
+    window.sdDoomFriendsTab(first[0]);
+    sh.hidden = false;
+    requestAnimationFrame(() => sh.classList.add('open'));
+    haptic();
+  };
+  window.sdDoomFriendsTab = function (tab) {
+    const sh = DS.root && DS.root.querySelector('.ds-fsheet');
+    if (!sh || !sh._on) return;
+    const { a, P } = sh._on, rec = { image: a.image, album: a.album, artist: a.artist, year: a.year };
+    sh.querySelector('.ds-fr-tabs').innerHTML = FR_TABS.map(([id, label, ico]) =>
+      `<button class="ds-fr-tab${id === tab ? ' on' : ''}" role="tab" aria-selected="${id === tab}" aria-label="${label}" onclick="event.stopPropagation(); sdDoomFriendsTab('${id}')">${ico ? ICO[ico] : `<b>${label}</b>`}<i>${P.filter(p => frIn(p, id)).length}</i></button>`).join('');
+    /* REVIEWS AS THE ALBUM PAGE DRAWS THEM (Eric 12-04): each friend's review is
        populateReviewList's card — revCardHtml with the same flags, a REV_INDEX
        entry under its own key so the like, the thread and the review popup all
-       work. Friends who didn't write one follow as compact rows (face, name,
-       what they did). */
-    const P = friendsOn(a), rec = { image: a.image, album: a.album, artist: a.artist, year: a.year };
-    const revs = P.filter(p => p.quote), rest = P.filter(p => !p.quote);
-    sh.querySelector('.v3-rev-count').textContent = `on ${a.album}`;   // the album, no count (Eric 12-04)
+       work. Everyone else is a compact row: face, name, their score. */
+    const L = P.filter(p => frIn(p, tab));
+    const revs = tab === 'review' ? L.filter(p => p.quote) : [], rest = L.filter(p => !revs.includes(p));
     const seed = typeof seedRand === 'function' ? k => seedRand(k)() : () => Math.random();
     const cards = revs.map(p => {
       const key = 'dsfr::' + a.album + '::' + p.user;
@@ -687,21 +700,16 @@
       }) : '';
     }).join('');
     const rows = rest.map(p => `
-      <div class="ds-fr-row">
+      <div class="ds-fr-row" data-user="${esc(p.user)}" onclick="sdPerson(this, event)">
         <span class="ds-fr-av" style="background-image:url('${esc(frPic(p.user))}')"></span>
-        <div class="ds-fr-tx">
-          <div class="ds-fr-top"><b>${esc(p.user)}</b>${p.rating ? `<span class="ds-fr-score">${(+p.rating).toFixed(1)}</span>` : ''}</div>
-          <div class="ds-fr-chips">${[...p.did].map(d => `<span class="ds-fr-chip ds-fr-chip--${d}">${DID[d]}</span>`).join('')}</div>
-        </div>
+        <b>${esc(p.user)}</b>${p.rating ? `<span class="ds-fr-score">${(+p.rating).toFixed(1)}</span>` : ''}
       </div>`).join('');
-    sh.querySelector('.ds-rpanel')._album = a;   // as the reviews sheet does, for anything that reads the host's album
     const body = sh.querySelector('.ds-fbody');
-    body.innerHTML = `<div class="v3-rev-list">${cards}</div>` + (rows ? `<div class="ds-fr-also">Also on this album</div>${rows}` : '');
-    if (typeof markLongReviews === 'function') { const l = body.querySelector('.v3-rev-list'); markLongReviews(l); setTimeout(() => markLongReviews(l), 320); }
-    sh.querySelector('.ds-fbody').scrollTop = 0;
-    sh.hidden = false;
-    requestAnimationFrame(() => sh.classList.add('open'));
-    haptic();
+    body.innerHTML = (cards ? `<div class="v3-rev-list">${cards}</div>` : '') + rows
+      || `<div class="ds-fr-none">${FR_TABS.find(t => t[0] === tab)[3]}</div>`;
+    const l = body.querySelector('.v3-rev-list');
+    if (l && typeof markLongReviews === 'function') { markLongReviews(l); setTimeout(() => markLongReviews(l), 320); }
+    body.scrollTop = 0;
   };
   window.sdDoomFriendsClose = function () {
     const sh = DS.root && DS.root.querySelector('.ds-fsheet');
@@ -709,42 +717,26 @@
     sh.classList.remove('open');
     setTimeout(() => { if (!sh.classList.contains('open')) sh.hidden = true; }, 280);
   };
-  function placeFriends(card, c, k, scale) {
-    const fr = card.querySelector('.ds-friends'); if (!fr || !c.width) return;
-    const FACE = 26, GAP = 25, STEP = 21;   // FACE 30 → 26, GAP 18 → 21 → 25, STEP to match (Eric 12-04)              // face size, disc → face gap, face-to-face along the ring (px)
-    const cx = (c.left - k.left + c.width / 2) / scale, cy = (c.top - k.top + c.height / 2) / scale;
-    const R = c.width / 2 / scale + GAP + FACE / 2;     // ring through the faces' centres
-    const left = DS.side !== 'left';                    // icons on the right → friends on the upper left
-    const dir = left ? -1 : 1;                          // angle direction (screen degrees, 0 = right, -90 = top)
-    // first face: just clear of the score's side
-    let a0 = -112;
-    const sc = card.querySelector('.ds-score');
-    if (sc) {
-      const sr = sc.getBoundingClientRect();
-      const edge = left ? (sr.left - k.left) / scale - 11 - FACE / 2 : (sr.right - k.left) / scale + 11 + FACE / 2;   // 11px clear of the score (6 → 11, Eric 12-04)
-      const top = (sr.bottom - k.top) / scale;
-      for (let t = 95; t <= 150; t += 1) {
-        const ang = left ? -t : -180 + t;
-        const x = cx + R * Math.cos(ang * Math.PI / 180), y = cy + R * Math.sin(ang * Math.PI / 180);
-        if ((left ? x <= edge : x >= edge) || y - FACE / 2 > top) { a0 = ang; break; }
+  /* Down the wall the icons aren't on (12-26): the first face's top level with the top of
+     the DRAWN heart (its path starts 15% down its box), 8px up (Eric), as far in as the icons are + 3px (Eric). */
+  function placeFriends(card, k, scale, inset) {
+    const fr = card.querySelector('.ds-friends'), h = card.querySelector('.ds-rail .ds-fav svg');
+    const PAD = 10, left = DS.side !== 'left';   // PAD = .ds-friends' finger room
+    const q = card.querySelector('.ds-qrev'), qi = q && q.querySelector('svg'), rv = card.querySelector('.ds-rail .ds-cmt svg');
+    if (qi && rv) {                               // there even when no friend is on this album
+      const b = rv.getBoundingClientRect();
+      if (b.height) {
+        const w = b.width / scale, x = (inset + 18 - w / 2 - PAD).toFixed(1) + 'px';   // 18 = 3 + half a 30px face: centred under them
+        q.style.top = ((b.bottom - k.top) / scale - b.height / scale - PAD).toFixed(1) + 'px';
+        q.style.left = left ? x : 'auto';
+        q.style.right = left ? 'auto' : x;
       }
     }
-    const dA = STEP / R * 180 / Math.PI;
-    const faces = [...fr.querySelectorAll('.ds-fr-face')];
-    fr._ring = { cx, cy, R, FACE };
-    /* the "N+" is NOT a face: it sits 4px past the last face's edge, by its own
-       width (Eric 12-04: "the number is still fully inside the prev bubble …
-       4px of space between them"), not at the faces' overlapping pitch */
-    const deg = px => px / R * 180 / Math.PI;
-    let lastAng = a0;
-    faces.forEach((f, n) => {
-      const more = f.classList.contains('ds-fr-more');
-      f._ang = more ? lastAng + dir * deg(FACE / 2 + 8 + f.offsetWidth / 2) : a0 + dir * n * dA;
-      if (!more) lastAng = f._ang;
-      const ang = f._ang * Math.PI / 180;
-      f.style.left = (cx + R * Math.cos(ang) - f.offsetWidth / 2).toFixed(1) + 'px';
-      f.style.top = (cy + R * Math.sin(ang) - FACE / 2).toFixed(1) + 'px';
-    });
+    if (!fr || !h) return;
+    const r = h.getBoundingClientRect(); if (!r.height) return;
+    fr.style.top = ((r.top + r.height * .15 - k.top) / scale - PAD - 8).toFixed(1) + 'px';
+    fr.style.left = left ? (inset + 3 - PAD).toFixed(1) + 'px' : 'auto';
+    fr.style.right = left ? 'auto' : (inset + 3 - PAD).toFixed(1) + 'px';
   }
 
   function cardHtml(a, i) {
@@ -762,11 +754,12 @@
             <div class="ds-album"><span class="ds-link" onclick="event.stopPropagation(); sdDoomOpenAlbum(${i}, 'album')">${esc(a.album)}</span>${a.year ? `<span class="ds-year">${esc(a.year)}</span>` : ''}</div>
             <div class="ds-artist"><span class="ds-link" onclick="event.stopPropagation(); sdDoomOpenAlbum(${i}, 'artist')">${esc(a.artist)}</span></div>
           </div>
-          <div class="ds-songs-hd"><span class="ds-songs-lbl">Songs</span><div class="ds-ssw">${songSortHtml()}</div></div>
+          <div class="ds-songs-hd"><span class="ds-songs-lbl">Songs</span><div class="ds-ssw">${songSortHtml()}</div>${svcsHtml(i)}</div>
           <ol class="ds-tracks"><li class="ds-tr-msg">Loading songs…</li></ol>
         </div>
         ${railHtml(i, d)}
         ${friendsColHtml(a, i)}
+        ${qrevHtml(i)}
         <canvas class="ds-viz" aria-hidden="true"></canvas>
       </section>`;
   }
@@ -837,7 +830,7 @@
           const ib = ico.getBoundingClientRect(), bb = btn.getBoundingClientRect();   // an <svg> has no offsetTop
           const colX = DS.side === 'left' ? EDGE : W - EDGE;   // the one-hand switch (11-25)
           btn.style.left = (colX - railLeft - btn.offsetWidth / 2).toFixed(1) + 'px';
-          btn.style.top = (top0 - (ib.top - bb.top) / scale0 + row * STEP).toFixed(1) + 'px';
+          btn.style.top = (top0 - (ib.top - bb.top) / scale0 + row * STEP + (row > 1 ? 2 : 0)).toFixed(1) + 'px';   // 2px more between Listened and Listen later (12-26)
         });
         /* CENTRED ON THE DISC (Eric 11-24: "center the icons with the verticality
            of the cd"). The whole column — like count on top to review count at
@@ -848,7 +841,7 @@
           const dy = (c.top + c.height / 2 - mid) / scale0;
           btns.forEach(b => { if (b) b.style.top = (parseFloat(b.style.top) + dy).toFixed(1) + 'px'; });
         }
-        placeFriends(card, c, k, scale0);   // the friends' ring round the disc (12-04)
+        { const h = btns[0] && btns[0].querySelector('svg'); placeFriends(card, k, scale0, EDGE - (h ? h.getBoundingClientRect().width / scale0 / 2 : half)); }
       }
     }
     const lr = card.querySelector('.ds-lrail'), lis = card.querySelector('.ds-listened'), rv = lr && lr.querySelector('.ds-cmt');
@@ -856,17 +849,6 @@
       const cur = parseFloat(lr.style.top) || 0;
       lr.style.top = (cur + (lis.getBoundingClientRect().top - rv.getBoundingClientRect().top) / scale0).toFixed(1) + 'px';
     }
-    const box = card.querySelector('.ds-rail-svcs'), ol = card.querySelector('.ds-tracks');
-    const icon = box && box.querySelector('.ds-svc'), li = ol && ol.querySelector('li');
-    if (!icon || !li) return;
-    const d = li.querySelector('.ds-tr-d') || li;
-    const scale = card.getBoundingClientRect().height / (card.offsetHeight || 1) || 1;
-    const want = ol.getBoundingClientRect().top + (d.getBoundingClientRect().top - li.getBoundingClientRect().top);
-    const cur = parseFloat(box.style.top) || parseFloat(getComputedStyle(box).top) || 0;
-    box.style.top = (cur + (want - icon.getBoundingClientRect().top) / scale).toFixed(1) + 'px';
-    const sh = card.querySelector('.ds-share');   // never under the one column (11-24): start 14px below Share
-    if (sh && DS.side !== 'left') { const gap = icon.getBoundingClientRect().top - sh.getBoundingClientRect().bottom - 14 * scale;
-      if (gap < 0) box.style.top = (parseFloat(box.style.top) - gap / scale).toFixed(1) + 'px'; }
   }
   window.addEventListener('resize', () => {
     if (DS.scroller) DS.scroller.querySelectorAll('.ds-card').forEach(c => { if (c._prep) { fitTitle(c); alignRail(c); } });
@@ -883,10 +865,9 @@
     // (12-11) no Left/Right word any more: the arrow turns to the other wall (CSS, on .ds-left)
     const live = cardAt(DS.active);
     const was = live ? railSpots(live) : null;     // where the column stood, before it moves
-    const wasF = live ? [...live.querySelectorAll('.ds-fr-face')].map(f => f._ang) : null;
     if (DS.scroller) DS.scroller.querySelectorAll('.ds-card').forEach(c => { if (c._prep) alignRail(c); });
     if (live && was) flyRail(live, was);
-    if (live && wasF) orbitFriends(live, wasF);
+    if (live) live.querySelectorAll('.ds-friends, .ds-qrev').forEach(fr => fr.animate && fr.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' }));   // on their new wall
     haptic();
   };
   /* V-FORMATION CROSSING (csharpdeveloper, Eric 11-30: "slides behind the cd in
@@ -897,38 +878,6 @@
      two, so the column flies as a V with Later at the point. Done with
      transforms on top of the new left/top that alignRail already set, so the
      end state is exactly the normal layout. */
-  /* THE FRIENDS ORBIT (Eric 12-04: "a transition animation for when it
-     switches sides … the bubbles slide over around the cd in a natural
-     manner"). Each face rides the ring over the TOP of the disc from its old
-     angle to its new one (placeFriends set both, `_ang`), eased in-out, the
-     one nearest the score leaving first and the rest following 50ms apart. */
-  function orbitFriends(card, from) {
-    const fr = card.querySelector('.ds-friends'), g = fr && fr._ring;
-    if (!g || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-    const faces = [...fr.querySelectorAll('.ds-fr-face')];
-    const DUR = 620, LAG = 50, t0 = performance.now();
-    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    const put = (f, deg) => { const r = deg * Math.PI / 180;
-      f.style.left = (g.cx + g.R * Math.cos(r) - f.offsetWidth / 2).toFixed(1) + 'px';
-      f.style.top = (g.cy + g.R * Math.sin(r) - g.FACE / 2).toFixed(1) + 'px'; };
-    faces.forEach((f, n) => { if (from[n] != null) put(f, from[n]); });
-    /* BEHIND THE SCORE (Eric 12-04: "when u do the transition i want it to be
-       behind the large number rating and vinyl cds"): for the trip the layer
-       drops under .ds-main (z 1), so the big number and the discs cover the
-       faces as they pass over the top; back on top once they land. */
-    fr.classList.add('is-orbit');
-    const step = now => {
-      let busy = false;
-      faces.forEach((f, n) => {
-        const a = from[n], b = f._ang; if (a == null || b == null) return;
-        const t = Math.min(1, Math.max(0, (now - t0 - n * LAG) / DUR));
-        if (t < 1) busy = true;
-        put(f, a + (b - a) * ease(t));             // both angles sit above the disc (-180…0), so this runs over the top
-      });
-      if (busy) requestAnimationFrame(step); else fr.classList.remove('is-orbit');
-    };
-    requestAnimationFrame(step);
-  }
   const RAIL_ORDER = ['.ds-fav', '.ds-listened', '.ds-later', '.ds-share', '.ds-cmt'];
   function railSpots(card) {
     return RAIL_ORDER.map(sel => { const b = card.querySelector('.ds-rail ' + sel);
@@ -1325,6 +1274,7 @@
 
   function setActive(i) {
     if (i === DS.active) return;
+    if (window.SDRain) { SDRain.hold(false); SDRain.album(DS.list[i]); }
     const fromPromo = !!(DS.root && DS.root.classList.contains('ds-on-promo'));
     if (fromPromo) { DS.root.classList.remove('ds-on-promo'); if (window.SDPromo) SDPromo.blur(); }
     /* back up from a promo to the album you were on: it simply carries on —
@@ -1500,6 +1450,7 @@
     if (DS.audio) DS.audio.pause();
     paintPlaying(false);
     DS.root.classList.add('ds-on-promo');
+    if (window.SDRain) SDRain.hold(true);
     if (window.SDPromo) { SDPromo.blur(); SDPromo.focus(el); }
   }
   window.sdDoomPromos = function (on) {
@@ -1559,6 +1510,8 @@
       if (e.target === DS.scroller) { promoVeil(); return; }
       if (e.target.classList && e.target.classList.contains('ds-tracks')) fadeTracks(e.target);
     }, true);
+    if (window.SD_HELLO) { window.SD_HELLO = false; if (!resume) hello(root); }
+    if (window.SDRain) SDRain.mount(root);          // does nothing unless Rain is on
     deal(resume);
     cancelAnimationFrame(DS.raf);
     DS.raf = requestAnimationFrame(drawViz);
@@ -1661,6 +1614,7 @@
     if (DS.audio) { DS.audio.pause(); DS.audio.removeAttribute('src'); }
     if (DS.obs) { DS.obs.disconnect(); DS.obs = null; }
     if (window.SDPromo) SDPromo.blur();
+    if (window.SDRain) SDRain.unmount();
     clearInterval(DS.watch);
     document.querySelectorAll('.ds-host').forEach(h => h.classList.remove('ds-host'));
     if (DS.root) DS.root.remove();
@@ -1692,11 +1646,7 @@
      no shuffle, no Deezer mix-in, no related-artist top-ups. */
   let SQ_T = 0, SQ_TOK = 0;
   function showSearch(on) {
-    const sh = DS.root && DS.root.querySelector('.ds-gsheet'); if (!sh) return;
-    sh.querySelector('.ds-sres').hidden = !on;
-    sh.querySelector('.ds-glist').hidden = on;
-    const ly = sh.querySelector('.ds-gmodes'); if (ly) ly.hidden = on;
-    const go = sh.querySelector('.ds-ggo'); if (go) go.hidden = on || !DS.gpick.size;
+    const box = DS.root && DS.root.querySelector('.pk-res'); if (box) box.hidden = !on;
   }
   const sRow = (kind, img, t, sub, data) => `<button class="ds-srow${kind === 'artist' ? ' is-artist' : kind === 'song' ? ' is-song' : ''}" ${data} onclick="sdDoomPick(this)"><span class="ds-simg" style="background-image:url('${esc(img || '')}')"></span><span class="ds-stx"><b>${esc(t)}</b><i>${esc(sub)}</i></span><span class="ds-sgo">${kind === 'artist' ? 'Artist' : kind === 'song' ? 'Song' : 'Album'}</span></button>`;   /* the row's kind (Eric 12-01) */
   function paintSearch(q, arts, albs, busy, songs) {
@@ -1796,7 +1746,7 @@
     if (kind === 'artist') {
       if (!list.length) { box.innerHTML = `<div class="ds-sempty">Couldn't find ${esc(name)} albums.</div>`; return; }
       const aid = id || (list[0] && list[0].artistId) || '';
-      const q = (DS.root.querySelector('.ds-gsearch input') || {}).value || '';
+      const q = (DS.root.querySelector('.pk-search input') || {}).value || '';
       box.innerHTML = `<button class="ds-sback" onclick="sdDoomSearch(${esc(JSON.stringify(q))})">‹ Results</button>`
         + `<div class="ds-slbl">${esc(name)} · ${list.length} album${list.length === 1 ? '' : 's'}</div>`
         + list.map(a => sRow('album', a.image, a.album, a.year ? String(a.year) : 'Album', `data-k="album" data-t="${esc(a.album)}" data-n="${esc(name)}" data-id="${aid}" data-al="${a.deezerId || ''}"`)).join('');
@@ -1821,123 +1771,297 @@
     DS.disco = { name, list };
     DS.mode = 'disco';
     DS.wantSong = kind === 'song' ? (+row.dataset.sid || 0) : 0;   // a song: it plays first on its album
-    window.sdDoomGenreClose();
+    closePick(true);
     if (DS.audio) DS.audio.pause();
     deal();
   };
 
-  /* THE GENRE SHEET (round 10): a bottom sheet with the full list, the wall
-     picker's behaviour — tap a main to pick it and open its subgenres, tap a
-     sub to toggle it; nothing changes until Pick genres. All genres clears. */
-  function paintGenres() {
-    const box = DS.root && DS.root.querySelector('.ds-glist');
-    if (!box) return;
-    const T = GENRE_TREE();
-    const bub = (g, cls, fn) => `<button class="ds-gb${cls}" data-g="${esc(g)}" onclick="${fn}(this.dataset.g)">${esc(g)}</button>`;
-    /* FOR YOU lives here now (round 25): the first bubble, on by default.
-       It never mixes — picking it clears the genres and deals at once;
-       picking a genre turns it off. */
-    /* EVERYTHING beside For You (Eric 12-01: "put show everything next to for
-       you and just have it say everything"), out of the header. */
-    const fy = `<button class="ds-gb ds-gb-fy${DS.gfy ? ' on' : ''}" onclick="sdDoomGenreFY()">For You</button>`
-      + `<button class="ds-gb ds-gb-fy${!DS.gfy && DS.mode === 'all' && !DS.gpick.size ? ' on' : ''}" onclick="sdDoomGenreClear()">Everything</button><span class="ds-gbreak"></span>`;
-    box.innerHTML = fy + Object.keys(T).map(m => {
-      const on = DS.gpick.has(m), open = DS.gopen.has(m);
-      const lit = !on && (T[m] || []).some(g => DS.gpick.has(g));
-      const subs = (T[m] || []).filter(x => x.toLowerCase() !== m.toLowerCase());
-      return bub(m, (on ? ' on' : lit ? ' lit' : '') + (open ? ' open' : ''), 'sdDoomGenreMain') +
-        (open ? `<div class="ds-gsubs">${subs.map(x => bub(x, DS.gpick.has(x) ? ' on' : '', 'sdDoomGenreSub')).join('')}</div>` : '');
-    }).join('');
-    const n = DS.gpick.size, go = DS.root.querySelector('.ds-ggo');
-    go.hidden = !n; go.textContent = n > 1 ? `Pick ${n} genres` : 'Pick genres';
+  /* THE FEED PICKER (csharp-beta, Eric 2026-12-26: "make it the same where it
+     blurs the bg and has the options"). Ported from the website's Discover
+     (web/swipe.js openPick / dealPick / pickClick; the choices are picks.js).
+     Press the feed's name: the score, songs and icons fade, the CD melts into
+     the page's own blurred background, and the choices sit on it. Popular
+     deals at once; a vibe or genre only opens its subs, and the feed changes
+     when All, a sub or a decade is pressed, which also closes it. The magnifier
+     is the app's own search (sdDoomSearch: artists, songs, albums). It replaced
+     the Genres page. The Artist promos switch moved to its foot. */
+  const PK = { tab: 'Popular', w: '', find: false };
+  const pickEl = () => DS.root && DS.root.querySelector('.ds-pick');
+  const pickOpen = () => { const p = pickEl(); return !!(p && p.classList.contains('open')); };
+  // what's dealt now, in the picker's terms
+  const picked = () => DS.mode === 'pick' && DS.pick ? DS.pick : DS.mode === 'genres' && DS.genres.length === 1 ? { tab: 'Genre', w: DS.genres[0], sub: '' } : { tab: DS.mode === 'foryou' ? 'Popular' : '', w: DS.mode === 'foryou' ? 'Popular' : '', sub: '' };
+  function btnInner(open) {
+    const p = picked();
+    return open ? ICO.x : `<span>${esc(genreLabel())}</span>${ICO.caret}${p.sub ? `<i>${esc(p.w)}</i>` : ''}`;
   }
-  window.sdDoomGenreSheet = function () {
-    if (!DS.root) return;
-    DS.gpick = new Set(DS.mode === 'genres' ? DS.genres : []); DS.gopen = new Set();
-    DS.gfy = DS.mode === 'foryou';
-    paintGenres();
-    const sh = DS.root.querySelector('.ds-gsheet');
-    const si = sh.querySelector('.ds-gsearch input'); if (si) si.value = '';
-    showSearch(false);
-    sh.hidden = false;
-    requestAnimationFrame(() => sh.classList.add('open'));
-    haptic();
-  };
-  window.sdDoomGenreClose = function () {
-    const sh = DS.root && DS.root.querySelector('.ds-gsheet');
-    if (!sh || sh.hidden) return;
-    sh.classList.remove('open');
-    setTimeout(() => { if (!sh.classList.contains('open')) sh.hidden = true; }, 260);
-  };
-  window.sdDoomGenreFY = function () {
-    DS.gfy = true; DS.gpick.clear(); DS.gopen.clear();
-    paintGenres();
-    window.sdDoomForYou();                          // applies at once (it closes the sheet)
-  };
-  /* BUBBLE TRANSITION (Eric 12-11: "6 bubbles come out of nowhere and offset
-     the text … a small transition so it's not so jarring"). FLIP: note where
-     every bubble is, repaint, then slide each one from its old spot to its new
-     one; new subgenres pop out of the main bubble you tapped, staggered.
-     Closing: the subs shrink back into it first, then the rest slides up. */
-  const gKey = b => (b.closest('.ds-gsubs') ? 's:' : 'm:') + (b.dataset.g || b.textContent);
-  function paintGenresAnimated(from, closing) {
-    const box = DS.root && DS.root.querySelector('.ds-glist');
-    if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) { paintGenres(); return; }
-    const before = new Map();
-    box.querySelectorAll('.ds-gb').forEach(b => before.set(gKey(b), b.getBoundingClientRect()));
-    const origin = from && [...box.querySelectorAll('.ds-gb')].find(b => !b.closest('.ds-gsubs') && b.dataset.g === from);
-    const o = origin && origin.getBoundingClientRect();
-    const run = () => {
-      paintGenres();
-      const EASE = 'cubic-bezier(.22,1,.36,1)';
-      let n = 0;
-      box.querySelectorAll('.ds-gb').forEach(b => {
-        const r = b.getBoundingClientRect(), was = before.get(gKey(b));
-        if (was) {
-          const dx = was.left - r.left, dy = was.top - r.top;
-          if (Math.abs(dx) > .5 || Math.abs(dy) > .5) b.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 380, easing: EASE });
-        } else if (o) {                                    // a new sub: out of the main bubble
-          const dx = (o.left + o.width / 2) - (r.left + r.width / 2), dy = (o.top + o.height / 2) - (r.top + r.height / 2);
-          b.animate([{ transform: `translate(${dx}px,${dy}px) scale(.3)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
-            { duration: 420, delay: Math.min(n++, 10) * 28, easing: EASE, fill: 'backwards' });
-        }
-      });
-    };
-    if (closing && o) {                                    // tuck the subs back in, then repaint
-      const subs = origin.nextElementSibling && origin.nextElementSibling.classList.contains('ds-gsubs') ? [...origin.nextElementSibling.children] : [];
-      const anims = subs.map((b, i) => {
-        const r = b.getBoundingClientRect(), dx = (o.left + o.width / 2) - (r.left + r.width / 2), dy = (o.top + o.height / 2) - (r.top + r.height / 2);
-        return b.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(.3)`, opacity: 0 }],
-          { duration: 200, delay: (subs.length - 1 - i) * 12, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-      });
-      if (!anims.length) { run(); return; }
-      Promise.all(anims.map(a => a.finished.catch(() => {}))).then(() => {
-        before.clear(); box.querySelectorAll('.ds-gb').forEach(b => { if (!b.closest('.ds-gsubs')) before.set(gKey(b), b.getBoundingClientRect()); });
-        run();
-      });
-      return;
-    }
-    run();
-  }
-  window.sdDoomGenreMain = function (m) {
-    DS.gfy = false;
-    const closing = DS.gopen.has(m);
-    if (closing) { DS.gopen.delete(m); DS.gpick.delete(m); }
-    else { DS.gopen.add(m); DS.gpick.add(m); }
-    paintGenresAnimated(m, closing); haptic();
-  };
-  window.sdDoomGenreSub = function (g) {
-    DS.gfy = false;
-    DS.gpick.has(g) ? DS.gpick.delete(g) : DS.gpick.add(g);
-    paintGenres(); haptic();
-  };
   function paintModeBtns() {
-    if (!DS.root) return;
-    const fy = DS.root.querySelector('.ds-fybtn'); if (fy) fy.classList.toggle('on', DS.mode === 'foryou');
-    const gb = DS.root.querySelector('.ds-genbtn');
-    gb.classList.toggle('on', DS.mode === 'genres' || DS.mode === 'disco');
-    const gl = gb.querySelector('span'); if (gl) gl.textContent = genreLabel();
+    const b = DS.root && DS.root.querySelector('.ds-genbtn'); if (!b) return;
+    const open = pickOpen();
+    if (!open && b.querySelector('.ds-hello')) return;      // still saying Spindeck: it paints the name itself
+    b.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
+    b.setAttribute('aria-label', open ? 'Close' : genreLabel() + '. Change');
+    b.innerHTML = btnInner(open);
   }
+  /* SPINDECK → POPULAR (csharp-beta, Eric 12-26: "say spindeck first and then turn
+     into popular … the letters flip, a 360 spin on the horizontal axis"). Only on
+     the way in from the login (SD_HELLO, set by sdLandHome). Each letter turns
+     once round its own horizontal axis, left to right, and is swapped for the
+     new one edge-on, while its width eases to the new letter's. <b>s, because
+     .ds-genbtn's span and i rules clip and place theirs. */
+  const HELLO = { word: 'Spindeck', hold: 1550, turn: 820, step: 60 };
+  function hello(root) {
+    const b = root.querySelector('.ds-genbtn'); if (!b) return;
+    b.innerHTML = `<b class="ds-hello${window._sdIntro ? ' is-wait' : ''}" aria-hidden="true">${[...HELLO.word].map(c => `<b><b>${c}</b></b>`).join('')}</b>`;
+    b.setAttribute('aria-label', genreLabel() + '. Change');
+    setTimeout(() => {
+      const h = b.querySelector('.ds-hello'); if (!h || !h.isConnected) return;
+      h.classList.remove('is-wait');
+      const word = genreLabel(), n = Math.max(HELLO.word.length, word.length);
+      const cs = getComputedStyle(b), g = document.createElement('canvas').getContext('2d');
+      g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const ls = parseFloat(cs.letterSpacing) || 0;
+      const widths = w => [...w].map((c, k) => g.measureText(w.slice(0, k + 1)).width - g.measureText(w.slice(0, k)).width + ls);
+      const A = widths(HELLO.word), B = widths(word);
+      while (h.children.length < n) { const c = document.createElement('b'); c.appendChild(document.createElement('b')); h.appendChild(c); }
+      const cells = [...h.children].map((c, k) => ({ c, f: c.firstChild, a: A[k] || 0, b: B[k] || 0, to: word[k] || '', done: false }));
+      const t0 = performance.now(), end = HELLO.turn + HELLO.step * (n - 1);
+      (function frame(now) {
+        if (!h.isConnected) return;                       // the picker opened, or the feed closed
+        const t = now - t0;
+        cells.forEach((x, k) => {
+          const p = Math.max(0, Math.min(1, (t - k * HELLO.step) / HELLO.turn));
+          const e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          if (!x.done && e >= .25) { x.done = true; x.f.textContent = x.to; }
+          x.c.style.width = (x.a + (x.b - x.a) * e).toFixed(2) + 'px';
+          x.f.style.transform = p > 0 && p < 1 ? `perspective(220px) rotateX(${(e * 360).toFixed(1)}deg)` : 'none';
+          x.f.style.opacity = p > 0 && p < 1 ? (.4 + .6 * Math.abs(Math.cos(e * Math.PI * 2))).toFixed(2) : '';
+        });
+        if (t < end) { requestAnimationFrame(frame); return; }
+        h.remove(); paintModeBtns();
+        b.classList.add('is-hello'); setTimeout(() => b.classList.remove('is-hello'), 500);   // the caret fades in
+      })(t0);
+    }, HELLO.hold);
+  }
+  function openPick() {
+    const p = pickEl(); if (!p || !window.SDPicks) return;
+    PK.tab = picked().tab || 'Popular'; PK.w = picked().w; PK.find = false;
+    p.innerHTML = `
+      <div class="pk-in">
+        <div class="tf-tabs">${SDPicks.tabs.map(t => `<button type="button" class="tf-tab" data-tab="${t}">${t}</button>`).join('')}</div>
+        <label class="pk-search" hidden><input type="search" placeholder="Artist, album or song" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+        <div class="pk-res ds-sres" hidden></div>
+        <div class="pk-list"><div class="tf-fold" data-f="words"><div><div class="tf-words"></div></div></div><div class="tf-fold" data-f="subs"><div><div class="tf-subs"></div></div></div></div>
+        <div class="pk-extra">
+          <button type="button" class="pk-opt" data-side>${ICO.chevL}Icons${ICO.chevR}</button>
+          ${window.SDRain ? SDRain.html() : ''}
+          <button type="button" class="pk-opt" data-promos>Artist promos</button>
+        </div>
+      </div>`;
+    if (window.SDRain) SDRain.wire(p);
+    // it ends at the nav's top edge (the nav's height follows the phone's width; rects ÷ the mockup's scale)
+    const nav = DS.root.parentElement.querySelector('.v3-bottom-nav'), R = DS.root.getBoundingClientRect(), k = R.height / (DS.root.offsetHeight || 1) || 1;
+    const up = nav ? (R.bottom - nav.getBoundingClientRect().top) / k : 0;
+    p.style.bottom = up > 40 && up < 260 ? up.toFixed(1) + 'px' : '';
+    p.hidden = false; dealPick();
+    void p.offsetWidth;
+    endLeave(DS.root); paintGlow();
+    if (window.SDRain) { SDRain.light(true); leaveT = setTimeout(() => SDRain.light(false), 500); }
+    p.classList.add('open'); DS.root.classList.add('is-picking'); paintModeBtns();
+    const inp = p.querySelector('.pk-search input');
+    inp.addEventListener('input', () => window.sdDoomSearch(inp.value));
+    p.onclick = pickClick;
+  }
+  /* BACK TO THE PAGE (Eric 12-26: "a bit slower, it's a bit jarring, and also for
+     loading speeds"). Everything eases back over .8s (.is-easing). When a choice
+     was made (next = true) the blur stays up while the new feed is built under
+     it (.is-leaving hides its cards), the old album's background held behind
+     (.ds-oldbg), and it only clears once the first cover is in: at least .38s,
+     at most 1.6s after the cards exist. The "Finding…" line shows meanwhile. */
+  let leaveT = 0;
+  /* THE CD MELTING AWAY is a crossfade to a soft picture of its cover (.ds-glow),
+     painted once per open. It was a live blur(60px), re-done on every frame of
+     the fade: choppy on a phone (Eric 12-26). */
+  function paintGlow() {
+    const cv = DS.root.querySelector('.ds-glow'), a = DS.list[DS.active], x = cv.getContext('2d');
+    x.clearRect(0, 0, 64, 64);
+    if (!a) return;
+    const im = new Image();
+    im.onload = () => {
+      let from = im;
+      for (const n of [96, 24, 6, 16]) {            // down to a few pixels and back up: a blur without the filter
+        const t = document.createElement('canvas'), q = t.getContext('2d'); t.width = t.height = n;
+        q.imageSmoothingQuality = 'high'; q.drawImage(from, 0, 0, n, n); from = t;
+      }
+      x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, 64, 64);
+      x.imageSmoothingQuality = 'high'; x.drawImage(from, 10, 10, 44, 44);
+      x.drawImage(cv, 0, 0, 64, 64, -8, -8, 80, 80);
+      const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      [[0, 1], [.35, .92], [.55, .62], [.75, .24], [.9, .05], [1, 0]].forEach(([p, o]) => g.addColorStop(p, `rgba(0,0,0,${o})`));
+      x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    };
+    im.src = smallCover(a.image);
+  }
+  function endLeave(root) {
+    clearTimeout(leaveT);
+    root.classList.remove('is-leaving', 'is-easing', 'is-next');
+    if (window.SDRain) SDRain.light(false);
+    root.querySelectorAll('.ds-oldbg').forEach(e => e.remove());
+  }
+  function easeBack(root) {
+    // a new feed: only the card fades, as one piece; its parts are already in place under it
+    if (root.classList.contains('is-leaving')) root.classList.add('is-next');
+    root.querySelectorAll('.ds-fx').forEach(e => e.classList.remove('in', 'out'));
+    if (window.SDRain) SDRain.light(true);
+    root.classList.add('is-easing'); void root.offsetWidth;
+    root.classList.remove('is-picking', 'is-leaving');
+    leaveT = setTimeout(() => endLeave(root), 900);
+  }
+  function leaveToNext(root) {
+    const old = cardAt(DS.active), tok0 = DS.buildTok, t0 = performance.now();
+    if (old && !root.classList.contains('has-rain')) {
+      const g = document.createElement('div'), bg = old.querySelector('.ds-bg');
+      g.className = 'ds-oldbg'; g.style.cssText = old.style.cssText;
+      if (bg) g.appendChild(bg.cloneNode(false));
+      root.insertBefore(g, DS.scroller);
+    }
+    root.classList.add('is-leaving');
+    if (window.SDRain) SDRain.light(true);
+    let seen = 0, im = null, ready = false, last = t0, calm = 0;
+    const look = () => {
+      if (DS.root !== root) return;
+      const now = performance.now(), card = DS.buildTok !== tok0 && DS.active >= 0 && cardAt(DS.active);
+      if (card && !im) { seen = now; im = new Image(); im.src = (DS.list[DS.active] || {}).image || ''; const done = () => { ready = true; }; if (im.decode) im.decode().then(done, done); else im.onload = im.onerror = done; }
+      calm = card && now - last < 100 ? calm + 1 : 0; last = now;      // the phone has caught up with building the feed
+      const failed = !!DS.scroller.querySelector('.ds-empty button');
+      if (now - t0 > 380 && (failed || (im && ((ready && calm > 2) || now - seen > 1600)))) { easeBack(root); return; }
+      if (now - t0 > 15000) { easeBack(root); return; }
+      leaveT = setTimeout(look, 60);
+    };
+    leaveT = setTimeout(look, 60);
+  }
+  function closePick(next) {
+    const p = pickEl();
+    if (!p || !pickOpen()) return;
+    if (p.contains(document.activeElement)) document.activeElement.blur();   // the keyboard goes with it
+    ++SQ_TOK; clearTimeout(SQ_T);                                            // a search still out is dropped
+    p.classList.remove('open'); paintModeBtns();
+    endLeave(DS.root);
+    if (next === true) leaveToNext(DS.root); else easeBack(DS.root);
+    const fb = DS.root.querySelector('.ds-findbtn'); if (fb) { fb.classList.remove('on'); fb.setAttribute('aria-pressed', false); }
+    setTimeout(() => { if (!p.classList.contains('open')) p.hidden = true; }, 400);
+  }
+  const pkBtns = (l, k) => l.map(w => `<button type="button" data-${k}="${esc(w)}">${esc(w)}</button>`).join('');
+  /* UNDER POPULAR (Eric 12-26: "under popular can we have friends and listen later
+     as options as well"): two feeds of our own, no Deezer. Dealt afresh each time. */
+  const POP_WORDS = ['Friends', 'Listen later'];   // Popular itself = the tab, pressed while it's open
+  const MINE = {
+    // what friends reviewed or rated, latest first; then what most of them have listened to
+    'Friends'() {
+      const shelf = allAlbums(), at = new Map(shelf.map(a => [akey(a), a])), out = new Set();
+      (window.FRIEND_ACTIVITY || []).forEach(f => { const a = f && at.get(akey(f)); if (a) out.add(a); });
+      if (typeof wallFriendsFor === 'function') shelf.filter(a => !out.has(a)).map(a => [a, wallFriendsFor(a).listened.length])
+        .filter(x => x[1] >= 4).sort((x, y) => y[1] - x[1]).slice(0, 40).forEach(x => out.add(x[0]));
+      return [...out];
+    },
+    // your Later marks, newest first. One that has left the shelf is rebuilt from the copy saved with the mark (as plLibrary does)
+    'Listen later'() {
+      const all = typeof logDrafts === 'function' ? logDrafts() : {}, at = new Map(allAlbums().map(a => [akey(a), a]));
+      return Object.keys(all).filter(k => k.startsWith('album::') && all[k].later).sort((x, y) => (all[y].updated || 0) - (all[x].updated || 0)).map(k => {
+        const p = k.split('::'), artist = p.slice(2).join('::'), s = all[k].snap, old = at.get(artist + '|' + p[1]);
+        if (old || !s || !s.image || typeof dzRecord !== 'function') return old;
+        return Object.assign(dzRecord({ title: p[1], id: s.deezerId, nb_tracks: s.tracks, cover_xl: s.image }, { name: artist, id: s.artistId }), { year: s.year || 0, genre: s.genre || '' });
+      }).filter(Boolean);
+    },
+  };
+  const NONE = { 'Friends': 'Nothing from your friends yet.', 'Listen later': 'Nothing saved yet. Tap Later on an album and it lands here.' };
+  function dealPick() {
+    const p = pickEl(), at = picked(), words = PK.find ? [] : PK.tab === 'Popular' ? POP_WORDS : SDPicks.words(PK.tab), subs = PK.w && !PK.find ? SDPicks.subs(PK.tab, PK.w) : [], dealt = at.tab === PK.tab && at.w === PK.w;
+    const put = (f, sel, l, html) => { if (l.length) p.querySelector(sel).innerHTML = html(); p.querySelector(`[data-f="${f}"]`).classList.toggle('is-open', !!l.length); };
+    put('words', '.tf-words', words, () => pkBtns(words, 'w'));
+    put('subs', '.tf-subs', subs, () => '<button type="button" data-s="">All</button>' + pkBtns(subs, 's'));
+    const press = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+    p.querySelectorAll('[data-tab]').forEach(b => press(b, !PK.find && b.dataset.tab === PK.tab));
+    const fb = DS.root.querySelector('.ds-findbtn'); if (fb) press(fb, PK.find);
+    p.querySelector('[data-side]').setAttribute('aria-label', `Move the icons to the ${DS.side === 'left' ? 'right' : 'left'}`);
+    press(p.querySelector('[data-promos]'), !!DS.promos);
+    p.querySelectorAll('[data-w]').forEach(b => press(b, b.dataset.w === PK.w));
+    p.querySelectorAll('[data-s]').forEach(b => press(b, dealt && b.dataset.s === at.sub));
+    p.classList.toggle('is-pop', PK.tab === 'Popular');
+    p.querySelector('.pk-search').hidden = !PK.find;
+    p.querySelector('.pk-extra').hidden = PK.find;             // on the other tabs: a small row under the choices
+    p.querySelector('.pk-extra').classList.toggle('is-small', PK.tab !== 'Popular');
+    if (!PK.find) p.querySelector('.pk-res').hidden = true;
+  }
+  /* ICONS (Eric 12-26: "when u switch u see a faint version of the icons go to
+     the other side, no text"): the real column comes up faintly behind the
+     options (.is-siding), makes its usual crossing, and fades out again. */
+  let sideT = 0;
+  function sideGhost() {
+    const root = DS.root, b = pickEl().querySelector('[data-side]'), up = root.classList.contains('is-siding');
+    clearTimeout(sideT);
+    root.classList.add('is-siding'); b.classList.add('on');
+    if (sideGhost.due) { sideGhost.due = false; window.sdDoomSide(); }      // tapped again before the first one left
+    const go = () => {
+      sideGhost.due = false;
+      if (DS.root !== root) return;
+      window.sdDoomSide(); if (pickOpen()) dealPick();
+      sideT = setTimeout(() => { root.classList.remove('is-siding'); b.classList.remove('on'); }, 1000);
+    };
+    if (up) go(); else { sideGhost.due = true; sideT = setTimeout(go, 220); }
+  }
+  function pickClick(e) {
+    e.stopPropagation();
+    const t = e.target, tab = t.closest('[data-tab]'), w = t.closest('[data-w]'), s = t.closest('[data-s]'), at = picked();
+    if (t.closest('[data-side]')) { sideGhost(); return; }
+    if (t.closest('[data-promos]')) { window.sdDoomPromos(!DS.promos); dealPick(); return; }
+    if (!tab && !w && !s) return;
+    haptic();
+    if (tab && tab.dataset.tab === 'Popular' && PK.tab === 'Popular' && !PK.find) { closePick(DS.mode !== 'foryou'); window.sdDoomForYou(); }
+    else if (tab) {
+      PK.tab = tab.dataset.tab; PK.w = at.tab === PK.tab ? at.w : ''; PK.find = false;
+      dealPick();
+    } else if (w && PK.tab === 'Popular') {
+      const n = w.dataset.w;
+      closePick(at.w !== n);
+      if (at.w !== n) choose('Popular', n, '');
+    } else if (w) {
+      PK.w = w.dataset.w;
+      if (SDPicks.subs(PK.tab, PK.w).length) dealPick();   // nothing plays yet: All or a sub does that
+      else { const go = at.tab !== PK.tab || at.w !== PK.w; closePick(go); if (go) choose(PK.tab, PK.w, ''); }
+    } else { const go = at.tab !== PK.tab || at.w !== PK.w || at.sub !== s.dataset.s; closePick(go); if (go) choose(PK.tab, PK.w, s.dataset.s); }
+  }
+  function choose(tab, w, sub) {
+    DS.pick = { tab, w, sub, list: null };
+    DS.mode = 'pick';
+    if (DS.audio) DS.audio.pause();
+    deal();
+  }
+  window.sdDoomGenreSheet = function () { if (!DS.root) return; haptic(); pickOpen() ? closePick() : openPick(); };
+  // the magnifier, upper right: straight to search; again puts it away
+  window.sdDoomFind = function () {
+    if (!DS.root) return;
+    haptic();
+    if (pickOpen() && PK.find) { closePick(); return; }
+    if (!pickOpen()) openPick();
+    if (!pickOpen()) return;
+    PK.find = true; dealPick();
+    const i = pickEl().querySelector('.pk-search input'); i.value = ''; i.focus();
+  };
+  window.sdDoomGenreClose = () => closePick();
+  /* Messages over Swipe: the song and the rain wait while the inbox covers them, and carry on when it closes. */
+  window.sdDoomDms = function (btn) {
+    if (!DS.root || typeof window.sdDmOpen !== 'function') return;
+    closePick();
+    const root = DS.root, was = !!(DS.audio && !DS.audio.paused), promo = root.classList.contains('ds-on-promo');
+    if (was) DS.audio.pause();
+    window.sdDmOpen(btn);
+    if (window.SDRain) SDRain.hold(true);
+    document.addEventListener('sd-dm-close', e => {
+      if (DS.root !== root || !root.isConnected) return;
+      if (window.SDRain && !promo) SDRain.hold(false);
+      if (was && e.detail.back && DS.audio && DS.audio.src) DS.audio.play().catch(() => {});
+    }, { once: true });
+  };
   // Deal the feed for the current mode. A thin shelf asks Deezer (or the cache)
   // first, behind a loader; a newer deal wins over a slow older one.
   /* THE WHOLE DEEZER CATALOGUE (Eric 11-30: swipe should use the entire
@@ -1972,7 +2096,7 @@
       .catch(() => {});
   }
   async function discover() {
-    if (DS.discovering || !DS.root || typeof dz !== 'function' || DS.mode === 'disco') return;   // a discography ends where it ends
+    if (DS.discovering || !DS.root || typeof dz !== 'function' || DS.mode === 'disco' || DS.mode === 'pick') return;   // a discography or a pick ends where it ends
     DS.discovering = true;
     const tok = DS.buildTok;
     try {
@@ -2005,6 +2129,7 @@
   function deal(resume) {
     paintModeBtns();
     if (DS.mode === 'disco') { build(resume); return; }
+    if (DS.mode === 'pick') { dealPicked(resume); return; }
     const picks = activePicks();
     if (!picks.length || exactMatches(picks).length >= GF_ENOUGH) {
       build(resume);
@@ -2022,13 +2147,28 @@
       if (!resume) pullDeezer(picks, DS.buildTok);
     });
   }
-  function applyGenres(list) {
-    DS.genres = list;
-    DS.mode = list.length ? 'genres' : 'all';
-    window.sdDoomGenreClose();
-    if (DS.audio) DS.audio.pause();
-    haptic();
-    deal();
+  /* A vibe, genre or decade: its albums from picks.js in a fresh order. Back
+     (resume) keeps the order you left. Nothing came → Popular, with a word. */
+  function dealPicked(resume) {
+    const p = DS.pick, tok = ++DS.gfTok;
+    const mix = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+    if (p.tab === 'Popular') {                      // Friends / Listen later: in their own order
+      if (!resume || !p.list) p.list = MINE[p.w]();
+      SDPicks.adopt(p.list, '');
+      build(resume);
+      if (!p.list.length) DS.scroller.innerHTML = `<div class="ds-empty is-none">${NONE[p.w]}<button onclick="event.stopPropagation(); sdDoomForYou()">Back to Popular</button></div>`;
+      return;
+    }
+    if (p.list) { if (!resume) mix(p.list); build(resume); return; }
+    DS.gen++;
+    if (DS.obs) DS.obs.disconnect();
+    DS.scroller.innerHTML = `<div class="ds-empty"><span class="ds-spin"></span>Finding ${esc(genreLabel())} albums…</div>`;
+    SDPicks.albums(p.tab, p.w, p.sub).catch(() => []).then(l => {
+      if (l.length) { SDPicks.adopt(l, p.tab === 'Genre' ? p.sub || p.w : ''); p.list = mix(l.slice()); }
+      if (tok !== DS.gfTok || !DS.root || DS.pick !== p || DS.mode !== 'pick') return;
+      if (p.list) { build(resume); return; }
+      DS.scroller.innerHTML = `<div class="ds-empty">Couldn’t load ${esc(genreLabel())}.<button onclick="event.stopPropagation(); sdDoomForYou()">Back to Popular</button></div>`;
+    });
   }
   window.sdDoomForYou = function () {
     if (!DS.root) return;
@@ -2039,8 +2179,6 @@
     haptic();
     deal();
   };
-  window.sdDoomGenreCommit = function () { if (DS.root && DS.gpick.size) applyGenres([...DS.gpick]); };
-  window.sdDoomGenreClear = function () { if (DS.root) applyGenres([]); };
 
   // The CD: pause / resume.
   window.sdDoomToggle = function (i) {

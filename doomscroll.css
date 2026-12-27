@@ -44,7 +44,7 @@
 .ds-top {
   position: absolute; z-index: 3; top: 0; left: 0; right: 0;
   display: flex; align-items: flex-start; justify-content: space-between;
-  padding: 12px 12px 22px;
+  padding: calc(var(--sd-sat, 0px) + 12px) 12px 22px;   /* the fade starts at the phone's top edge, behind the clock, never under it (12-26) */
   background: linear-gradient(rgba(0,0,0,.4), transparent);
   pointer-events: none;
 }
@@ -118,6 +118,7 @@
 }
 .ds-ggo[hidden] { display: none; }
 .ds-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; opacity: .8; font-size: 14px; }
+.ds-scroll:has(.is-none) ~ .ds-fixcd { opacity: 0; }   /* an empty Friends / Listen later: no CD left over it */
 .ds-empty button { border: 0; border-radius: 999px; padding: 9px 16px; background: rgba(255,255,255,.92); color: #111; font: 500 13px/1 var(--font-main); cursor: pointer; }
 .ds-volpop {
   display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px;
@@ -151,7 +152,7 @@
   filter: blur(46px) saturate(1.4); opacity: .32;
 }
 .ds-main {
-  position: absolute; z-index: 1; top: 56px; bottom: 112px; left: 16px; right: 16px;   /* centred on the screen (round 8); bottom 40 → 112 clears the nav (11-09) */
+  position: absolute; z-index: 1; top: calc(var(--sd-sat, 0px) + 56px); bottom: 112px; left: 16px; right: 16px;   /* centred on the screen (round 8); bottom 40 → 112 clears the nav (11-09) */
   display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0;
 }
 
@@ -163,14 +164,14 @@
 .ds-score.is-mine { --vinyl-gold: #4fd18b; }
 .ds-score { position: relative; top: -8px; }      /* 8px higher, nothing else moves (round 18) */
 .ds-score-row { display: flex; gap: 10px; align-items: flex-end; align-items: last baseline; }   /* "ratings" sits on the number's baseline */
-.ds-big { font-size: 58px; font-weight: 700; line-height: .9; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ds-big { font-size: 50px; font-weight: 700; line-height: .9; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .ds-side { display: flex; flex-direction: column; line-height: 1.15; text-align: left; white-space: nowrap; }
-.ds-side b { font-size: 15px; font-weight: 600; }
-.ds-side span { font-size: 12px; opacity: .65; }
+.ds-side b { font-size: 13px; font-weight: 600; }
+.ds-side span { font-size: 10.5px; opacity: .65; }
 .ds-score.is-mine .ds-big { color: #4fd18b; }
 .ds-discs { display: flex; gap: 0; margin-top: 6px; }
 .ds-star { border: 0; background: none; padding: 2px 1px; line-height: 0; }
-.ds-star .hstar { width: 24px; height: 24px; }
+.ds-star .hstar { width: 21px; height: 21px; }   /* smaller score block (Eric 12-26): number 58 → 50, vinyls 24 → 21, ratings count 15 / 12 → 13 / 10.5 */
 
 /* the CD */
 .ds-cd { position: relative; width: min(84%, 262px); aspect-ratio: 1; flex: 0 0 auto; cursor: pointer; }
@@ -471,11 +472,13 @@ html.sd-bigphone .ds-rail-svcs { gap: 7px; }
    stack ran into the nav bar). 32 → 26px with 6px gaps on every phone; big
    phones (already zoomed 1.12×) 24px. The stack still starts level with the
    first song (alignRail), so it now ends well above the nav. */
-.ds-svc-ico { width: 26px; height: 26px; border-radius: 7px; }
-.ds-rail-svcs { gap: 6px; }
-html.sd-bigphone .ds-svc-ico { width: 24px; height: 24px; border-radius: 6px; }
-html.sd-bigphone .ds-rail-svcs { gap: 6px; }
-@container (min-width: 420px) { .ds-svc-ico { width: 24px; height: 24px; border-radius: 6px; } }
+.ds-svc-ico { width: 29px; height: 29px; border-radius: 8px; }   /* 26 → 31 → 29, big phones 24 → 29 → 27 (Eric 12-26) */
+/* pinned to the Songs row's top = the bubble's top; the row ends 70px from the wall, the icons 10px */
+.ds-songs-hd .ds-rail-svcs { position: absolute; top: 0; right: -60px; }
+.ds-rail-svcs { gap: 9px; }
+html.sd-bigphone .ds-svc-ico { width: 27px; height: 27px; border-radius: 7px; }
+html.sd-bigphone .ds-rail-svcs { gap: 8px; }
+@container (min-width: 420px) { .ds-svc-ico { width: 27px; height: 27px; border-radius: 7px; } }
 
 /* TOP BAR, QUIETER (csharpversioncontrol, Eric 11-23): no "Previews by Deezer",
    the genre pill alone at the top right, and Lyrics mode is a row at the top of
@@ -639,74 +642,51 @@ html.sd-bigphone .ds-rbtn.ds-orbit svg { width: 31.5px; height: 31.5px; }
 .sd-wave { position: absolute; z-index: 8; left: 0; right: 0; bottom: 0; width: 100%; height: 26px; pointer-events: none; }
 .sd-wave-scrub { position: absolute; z-index: 9; left: 0; right: 0; bottom: 0; height: 26px; cursor: pointer; touch-action: none; }
 
-/* FRIENDS ON THIS ALBUM (Eric 12-04, round 2) — doomscroll.js friendsColHtml
-   + placeFriends: faces on a ring 18px outside the disc, upper left (upper
-   right when the icons are on the left), reviewers in gold; the count runs on
-   down the same ring as curved text. The layer covers the card; only the
-   faces take taps. */
-.ds-friends { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+/* FRIENDS ON THIS ALBUM (12-26): two faces and +N, 30px, going down the wall the
+   icons aren't on from the heart's top (placeFriends). Drop shadow, no ring. The padding is only for the finger. */
+.ds-friends {
+  position: absolute; z-index: 2; left: 6px; display: flex; flex-direction: column; align-items: center;
+  padding: 10px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ds-friends:active { transform: scale(.95); }
 .ds-fr-face {
-  position: absolute; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%;
-  background: #2a2a2e center / cover no-repeat; cursor: pointer; pointer-events: auto;
-  box-shadow: 0 0 0 2px rgba(255,255,255,.5), 0 2px 6px rgba(0,0,0,.35);
-  -webkit-tap-highlight-color: transparent;
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  background: #2a2a2e center / cover no-repeat; box-shadow: 0 2px 7px rgba(0,0,0,.5);
 }
-.ds-fr-face.is-rev { box-shadow: 0 0 0 2px #e8a83c, 0 2px 6px rgba(0,0,0,.35); }
-.ds-fr-face:active { transform: scale(.92); }
-.ds-fr-more {
-  width: auto !important; padding: 0 1px !important;   /* as wide as the number: placeFriends spaces it 4px off the last face */
-  background: none; box-shadow: none; color: #fff;
-  font: 700 12px/26px 'DM Sans', var(--font-main), sans-serif; text-align: center;
-  text-shadow: 0 1px 4px rgba(0,0,0,.55);
-}
-.ds-fr-more { letter-spacing: -.01em; }   /* just the number, no bubble (Eric 12-04) */
-.ds-friends.is-orbit { z-index: 0; }   /* under .ds-main (z 1) while it orbits */
+.ds-fr-face + .ds-fr-face { margin-top: -10px; }
+.ds-fr-more { background: #34343c; color: #fff; font: 700 12px/30px var(--font-main); text-align: center; letter-spacing: -.02em; }
+
+/* QUICK REVIEW, under them (12-26): a rail icon, sized like the rail's; the padding is for the finger */
+.ds-rbtn.ds-qrev { z-index: 2; padding: 10px; -webkit-tap-highlight-color: transparent; }
 
 /* THE FRIENDS POPUP (12-04, round 3) — sdDoomFriends: the reviews sheet's
    chrome (.ds-rsheet / .ds-rpanel), one row per friend. */
 .ds-fbody { padding: 0 10px 28px; }   /* the reviews sheet's own gutter, so the cards match it */
 .ds-fbody .v3-rev-list { margin: 0; }
-.ds-fbody .ds-fr-row { margin: 0 6px; }
-.ds-fr-also { padding: 18px 6px 4px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.55); }
-.ds-fr-row { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
-.ds-fr-row:last-child { border-bottom: 0; }
-.ds-fr-av {
-  flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
-  background: #2a2a2e center / cover no-repeat; box-shadow: 0 0 0 2px rgba(255,255,255,.18);
+.ds-fr-tabs { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 7.5px 8px; }
+.ds-fr-tab {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border: 0; background: none;
+  color: rgba(255,255,255,.45); cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.ds-fr-av.is-rev { box-shadow: 0 0 0 2px #e8a83c; }
-.ds-fr-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.ds-fr-top { display: flex; align-items: baseline; gap: 8px; }
-.ds-fr-top b { font-size: 14.5px; font-weight: 600; }
-.ds-fr-top i { font-style: normal; font-size: 12px; color: rgba(255,255,255,.45); }
-.ds-fr-score { margin-left: auto; font-size: 17px; font-weight: 700; color: #e8a83c; }
-.ds-fr-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.ds-fr-chip {
-  padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
-  background: rgba(255,255,255,.08); color: rgba(255,255,255,.82);
-}
-.ds-fr-chip--review, .ds-fr-chip--rated { background: rgba(232,168,60,.16); color: #e8a83c; }
-.ds-fr-chip--fav { background: rgba(255,92,138,.15); color: #ff5c8a; }
-.ds-fr-chip--listened { background: rgba(59,130,246,.16); color: #6ea3ff; }
-.ds-fr-chip--later { background: rgba(232,168,60,.1); color: #d9b46a; }
-.ds-fr-quote {
-  margin: 0; font-size: 14px; line-height: 1.42; color: rgba(255,255,255,.86); cursor: pointer;
-  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
-}
-.ds-fr-quote.open { -webkit-line-clamp: unset; display: block; }
+.ds-fr-tab.on { color: #fff; }
+.ds-fr-tab b { font: 600 17px/1 var(--font-main); }
+.ds-fr-tab i { font: 500 12px/1 var(--font-main); opacity: .7; }
+.ds-fr-tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ds-fr-row { display: flex; align-items: center; gap: 12px; margin: 0 6px; padding: 10px 0; cursor: pointer; }
+.ds-fr-row b { font-size: 14.5px; font-weight: 600; }
+.ds-fr-av { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: #2a2a2e center / cover no-repeat; }
+.ds-fr-score { margin-left: auto; font-size: 21px; font-weight: 600; color: #e8a83c; }
+.ds-fr-none { padding: 40px 6px; text-align: center; font-size: 14px; color: rgba(255,255,255,.5); }
 
 /* THE FRIENDS SHEET'S CARDS, READABLE (Eric 12-04: "can we get the album and
    artist name easier to read"). The album page's card is built for the album
    page: on Trending its titles are 11–12.5px, and in the LIGHT theme the
    `.s-home-v3--light.s-wall2 …` rules paint them in dark ink — on Swipe's
-   sheet, which stays dark (#111116). Here: light ink always, bigger titles,
-   the record's names shown (no cover). !important because those light rules
+   sheet, which stays dark (#111116). Here: light ink always, no cover. !important because those light rules
    run five classes deep. */
-.ds-fsheet .v3-rev-card--split .v3-rsp-rec { display: flex !important; gap: 3px; max-width: 55%; }
+/* no album / artist on them since 12-26 (Eric): the score has that corner */
+.ds-fsheet .v3-rev-card--split .v3-rsp-rec { display: none !important; }
 .ds-fsheet .v3-rev-card--split .v3-rsp-art { display: none !important; }
-.ds-fsheet .v3-rev-card--split .v3-rev-record-album { font-size: 14px !important; font-weight: 600 !important; color: #fff !important; }
-.ds-fsheet .v3-rev-card--split .v3-rev-record-artist { font-size: 12.5px !important; font-weight: 500 !important; color: rgba(255,255,255,.72) !important; }
-.ds-fsheet .v3-rev-card--split .v3-rev-record-year { font-size: 12px !important; color: rgba(255,255,255,.5) !important; }
 .ds-fsheet .v3-rev-card { --sd-ink: #f2f0ea; --sd-ink2: rgba(242,240,234,.72); --sd-ink3: rgba(242,240,234,.48); color: #f2f0ea; }
 .ds-fsheet .v3-rev-name, .ds-fsheet .v3-rev-big-n { color: #fff !important; }
 .ds-fsheet .v3-rev-text, .ds-fsheet .v3-rsp-text { color: rgba(242,240,234,.9) !important; }
@@ -745,3 +725,228 @@ html.sd-bigphone .ds-rbtn.ds-orbit svg { width: 31.5px; height: 31.5px; }
    own height (100cqh), so it gives up the 10px by itself; a phone that sat just
    over a row threshold (620 / 700px of column) now shows one row fewer. */
 .ds-main { bottom: 131px; }   /* + 7 more with the nav (12-15) */
+
+/* TOP UI = THE WEBSITE'S DISCOVER (csharp-beta, Eric 2026-12-26: "change the top
+   ui to match our discovery page … popular with the caret, and for left and
+   right as well but left and right smaller"). Ported from web/desk.css
+   .sw-genbtn: the feed's name in big plain text, caret after it at .62em / 55%,
+   no bubble. The one-hand switch is the same thing smaller; its caret points at
+   the wall the icons will go to and half-turns on the switch. */
+.ds-top { align-items: center; padding-left: 16px; padding-right: 16px; }
+.ds-topl { flex: 1 1 auto; min-width: 0; }
+.ds-topr { flex: 0 0 auto; margin-left: 14px; }
+.ds-genbtn, .ds-genbtn.on, .ds-sidebtn {
+  display: inline-flex; align-items: center; height: 36px; padding: 0; border-radius: 0;
+  background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff;
+}
+.ds-genbtn { gap: .22em; max-width: 100%; min-width: 0; font: 500 22px/1.2 var(--font-main); letter-spacing: -.025em; text-align: left; }
+.ds-genbtn span { min-width: 0; }
+.ds-genbtn svg { width: .62em; height: .62em; stroke-width: 2.2; stroke-linejoin: round; opacity: .55; }
+.ds-sidebtn { gap: 4px; }
+.ds-sidew { width: 2.6em; font: 500 15px/1 var(--font-main); letter-spacing: -.015em; text-align: right; }
+.ds-sidew i { left: auto; right: 0; }
+.ds-sidebtn svg { width: 12px; height: 12px; stroke-width: 2.6; opacity: .55; transform: rotate(90deg); }   /* the down caret turned to point left */
+.ds-root.ds-left .ds-sidebtn svg { transform: rotate(-90deg); }
+
+/* THE FEED PICKER (csharp-beta, Eric 2026-12-26) — the website Discover's,
+   ported from web/desk.css (.sw-pick / .pk- / .tf-), sized for the phone.
+   Behind it the card's own blurred art stays; everything on it fades and the
+   CD melts into that background. */
+.ds-genbtn { position: relative; }
+.ds-genbtn i { position: absolute; left: 1px; top: calc(100% - 5px); font: 500 12px/1.1 var(--font-main); letter-spacing: 0; white-space: nowrap; color: rgba(255,255,255,.72); }
+.ds-genbtn.open svg { width: 26px; height: 26px; opacity: .85; }
+.ds-card > *:not(.ds-bg) { transition: opacity .4s cubic-bezier(.2,.7,.2,1); }
+.ds-root.is-picking .ds-card > *:not(.ds-bg), .ds-root.is-picking .ds-veil { opacity: 0 !important; }
+.ds-root.is-picking .ds-scroll .ds-promo { opacity: .12; }
+/* the CD fades into a soft picture of its cover (paintGlow): opacity only, no live blur */
+.ds-glow { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: 0; will-change: opacity; transition: opacity .5s cubic-bezier(.2,.7,.2,1); }
+.ds-root.is-picking .ds-glow { opacity: .6; }
+.ds-root.is-picking .ds-fx { opacity: 0 !important; animation: none !important; transition: opacity .4s cubic-bezier(.2,.7,.2,1); }
+.ds-root.is-picking .ds-fixcd .ds-pause { opacity: 0 !important; }
+/* back to the page, slower (closePick in doomscroll.js) */
+.ds-root.is-easing .ds-fx, .ds-root.is-easing .ds-glow { transition: opacity .8s cubic-bezier(.4,0,.2,1); }
+.ds-root.is-easing .ds-card { transition: background .4s ease, opacity .8s cubic-bezier(.4,0,.2,1); }
+.ds-root.is-easing .ds-card > *:not(.ds-bg) { transition: opacity .8s cubic-bezier(.4,0,.2,1); }
+.ds-root.is-easing.is-next .ds-card > *:not(.ds-bg) { transition: none; }
+.ds-root.is-leaving .ds-card { opacity: 0; pointer-events: none; }
+.ds-oldbg {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(120% 65% at 50% 30%, color-mix(in srgb, var(--ds-accent, #6b6b78) 55%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--ds-base, #16161c), color-mix(in srgb, var(--ds-base, #16161c) 55%, #000));
+}
+html.sd-reduce-motion .ds-root.is-easing .ds-card, html.sd-reduce-motion .ds-root.is-easing .ds-card > * { transition: none; }
+.ds-root.is-picking .ds-fixcd .ds-disc { animation-play-state: paused !important; }   /* nobody can see it turn, and re-blurring every frame is heavy */
+
+.ds-pick {
+  --ink: #f3eee6; --ink2: rgba(243,238,230,.6); --gold: var(--star, #e8a83c); --ease: cubic-bezier(.2,.7,.2,1);
+  position: absolute; z-index: 4; left: 0; right: 0; top: calc(var(--sd-sat, 0px) + 62px); bottom: 112px;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(transparent, #000 18px calc(100% - 9px), transparent);
+          mask-image: linear-gradient(transparent, #000 18px calc(100% - 9px), transparent);
+  opacity: 0; pointer-events: none; transition: opacity .3s var(--ease);
+}
+.ds-pick { container-type: inline-size; }   /* cqw = the phone's width, in the mockup too */
+.ds-pick::-webkit-scrollbar { display: none; }
+.ds-pick.open { opacity: 1; pointer-events: auto; transition-delay: .12s; }
+.ds-pick[hidden] { display: none; }
+.ds-pick button { font-family: var(--font-main); -webkit-tap-highlight-color: transparent; }
+.ds-pick .pk-in { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; padding: 34px 16px 40px; }
+.ds-pick .tf-tabs { display: flex; justify-content: center; align-items: center; gap: 14px; gap: clamp(10px, 3.8cqw, 18px); }
+.ds-pick .tf-tab { height: 40px; padding: 0; border: 0; background: none; color: var(--ink2); font: 600 24px/1 var(--font-main); font-size: clamp(19px, 6.25cqw, 27px); white-space: nowrap; letter-spacing: -.025em; cursor: pointer; transition: color .15s; }
+.ds-pick .tf-tab.on { color: var(--ink); }
+.ds-pick .tf-fold { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .34s var(--ease), opacity .2s, visibility 0s .34s; }
+.ds-pick .tf-fold > div { min-height: 0; overflow: hidden; }
+.ds-pick .tf-fold.is-open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .34s var(--ease), opacity .3s .06s, visibility 0s; }
+.ds-pick .tf-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 22px; padding-top: 24px; }
+.ds-pick.is-pop .tf-words { padding-top: 0; margin-top: -1px; }   /* Friends / Listen later, 15 + 10px higher (12-26) */
+.ds-pick.is-pop .tf-fold[data-f="words"] > div { overflow: visible; }
+.ds-pick .tf-words button { position: relative; padding: 5px 0 14px; border: 0; background: none; color: rgba(243,238,230,.62); font: 500 25px/1.1 var(--font-main); letter-spacing: -.025em; cursor: pointer; transition: color .18s; }
+.ds-pick .tf-words button.on { color: var(--ink); }
+.ds-pick .tf-words button::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--gold); transform: scale(0); transition: transform .25s var(--ease); }
+.ds-pick .tf-words button.on::after { transform: none; }
+.ds-pick .tf-subs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; padding-top: 14px; }
+.ds-pick .tf-subs button { height: 36px; padding: 0; border: 0; background: none; color: rgba(243,238,230,.8); font: 500 16px/1 var(--font-main); cursor: pointer; transition: color .15s; }
+.ds-pick .tf-subs button.on { color: var(--gold); }
+.ds-pick .pk-search { display: block; width: min(420px, 90%); margin: 18px auto 10px; border-bottom: 1px solid rgba(243,238,230,.35); }
+.ds-pick .pk-search[hidden], .ds-pick .pk-extra[hidden] { display: none; }
+.ds-pick .pk-search input { width: 100%; box-sizing: border-box; padding: 8px 0; border: 0; border-radius: 0; background: none; outline: none; -webkit-appearance: none; appearance: none; color: var(--ink); text-align: center; font: 500 22px/1.2 var(--font-main); letter-spacing: -.02em; }
+.ds-pick .pk-search input::placeholder { color: rgba(243,238,230,.45); }
+.ds-pick .pk-search input::-webkit-search-cancel-button { display: none; }
+.ds-pick .pk-res { overflow: visible; }                                /* the picker scrolls, not the list inside it */
+/* the options sit at the bottom: the picker ends at the nav's top edge (openPick
+   measures it), the last word 40px above it (15 was too close); Rain's own options open upward */
+.ds-pick .pk-extra { margin-top: auto; margin-bottom: -12px; padding-top: 30px; }
+/* the options are plain words, lit when on: no switches, no bubbles (Eric 12-26) */
+.ds-pick .pk-opt { display: block; min-height: 52px; margin: 0 auto; padding: 0 16px; border: 0; background: none; color: rgba(243,238,230,.42); font: 500 25px/1.1 var(--font-main); letter-spacing: -.025em; cursor: pointer; transition: color .2s; }
+/* ON = solid white with a line under it, off = faint: reads on any album's
+   colour (gold on blue didn't, Eric 12-26) */
+.ds-pick .pk-opt, .ds-pick .rn-views button { position: relative; }
+.ds-pick .pk-opt.on, .ds-pick .rn-views button.on { color: #fff; }
+.ds-pick .pk-opt::after, .ds-pick .rn-views button::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: 8px; height: 2.5px; border-radius: 2px; background: #fff; transform: scaleX(0); transition: transform .25s var(--ease); }
+.ds-pick .rn-views button::after { left: 8px; right: 8px; bottom: 7px; height: 2px; }
+.ds-pick .pk-opt.on::after, .ds-pick .rn-views button.on::after { transform: none; }
+/* Vibe / Genre / Decade: the same options as one small row under the choices (Eric 12-26); Rain's own open below the row */
+.ds-pick .pk-extra.is-small { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; padding-top: 26px; }
+.ds-pick .pk-extra.is-small[hidden] { display: none; }
+.pk-extra.is-small .rn-box { display: contents; }
+.pk-extra.is-small .rn-more { order: 9; flex: 0 0 100%; }
+.ds-pick .pk-extra.is-small .pk-opt { min-height: 44px; margin: 0; padding: 0 14px; font-size: 17px; letter-spacing: -.015em; }
+.ds-pick .pk-extra.is-small .pk-opt::after { left: 14px; right: 14px; bottom: 7px; height: 2px; }
+.ds-pick .pk-extra.is-small .pk-arr { width: 15px; height: 15px; margin-top: -7px; }
+.ds-pick .pk-extra.is-small .pk-arr.is-r { right: -2px; }
+.ds-pick .pk-extra.is-small .pk-arr.is-l { left: -2px; }
+/* the arrow stands on the side the icons are on; the word keeps its place */
+.pk-arr { position: absolute; top: 50%; width: 20px; height: 20px; margin-top: -9px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: opacity .3s ease, transform .45s cubic-bezier(.65,0,.25,1); }
+.pk-arr.is-r { right: -8px; }
+.pk-arr.is-l { left: -8px; opacity: 0; transform: translateX(10px); }
+.ds-root.ds-left .pk-arr.is-l { opacity: 1; transform: none; }
+.ds-root.ds-left .pk-arr.is-r { opacity: 0; transform: translateX(-10px); }
+/* Icons: the column shows faintly while it crosses */
+.ds-root.is-picking.is-siding .ds-card > .ds-rail { opacity: .34 !important; transition-duration: .2s; }
+html.sd-reduce-motion .ds-pick, html.sd-reduce-motion .ds-pick .tf-fold, html.sd-reduce-motion .ds-fixcd, html.sd-reduce-motion .ds-fx, html.sd-reduce-motion .ds-glow { transition: none !important; }
+
+/* SPINDECK → POPULAR, on the way in from the login (hello, doomscroll.js) */
+.ds-hello { display: inline-flex; font-weight: inherit; white-space: pre; transition: opacity .18s linear; }
+.ds-hello.is-wait { opacity: 0; }
+.ds-hello > b { display: block; font-weight: inherit; }
+.ds-hello > b > b { display: block; width: max-content; font-weight: inherit; transform-origin: 50% 50%; will-change: transform; }
+.ds-genbtn.is-hello svg, .ds-genbtn.is-hello i { animation: ds-hello-in .45s ease-out both; }
+@keyframes ds-hello-in { from { opacity: 0; } }
+
+/* SEARCH, upper right (csharp-beta, Eric 2026-12-26) */
+.ds-findbtn { width: 50px; height: 50px; margin: -7px -11px -7px 0; padding: 11.5px; border: 0; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* Search, then Messages: same size, no bubble; unread = the header's red count */
+.ds-topr { gap: 0; }
+.ds-findbtn:not(.ds-dmbtn) { margin-right: -12px; }   /* 11px between the two icons (was 18) */
+.ds-dmbtn { position: relative; }
+.ds-dmbtn::after {
+  content: var(--sd-dm-n, ""); position: absolute; top: 6px; right: 5px; display: none;
+  min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
+  background: #ff3b5c; color: #fff; font: 700 9.5px/15px var(--font-main); text-align: center; text-shadow: none;
+}
+html.sd-dm-has .ds-dmbtn::after { display: block; }
+.ds-findbtn svg { display: block; width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: .9; }
+.ds-findbtn.on { color: var(--star, #e8a83c); }
+.ds-findbtn.on svg { opacity: 1; }
+
+/* RAIN ON THE GLASS (rain.js): one canvas under the feed. While it runs the
+   cards are see-through; the root wears the album's colours under the canvas,
+   so nothing goes dark while it fades up. */
+.ds-rain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 1.1s ease; }
+.ds-rain.is-in { opacity: 1; }
+.ds-root.has-rain {
+  background:
+    radial-gradient(120% 65% at 50% 30%, color-mix(in srgb, var(--rn-acc, #6b6b78) 55%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--rn-base, #16161c), color-mix(in srgb, var(--rn-base, #16161c) 55%, #000));
+}
+.ds-root.has-rain .ds-card { background: none; }
+.ds-bg { transition: opacity 1.1s ease; }
+.ds-root.has-rain .ds-bg { opacity: 0; }
+/* words and icons get a drop shadow while it rains, to stand off the scene (Eric 12-26) */
+.ds-root.has-rain :is(.ds-main, .ds-rail, .ds-top, .ds-pick) { text-shadow: 0 1px 2px rgba(0,0,0,.6), 0 2px 12px rgba(0,0,0,.5); }
+/* browsers give buttons and inputs text-shadow: none, so they must be told to take it */
+.ds-root.has-rain :is(.ds-main, .ds-rail, .ds-top, .ds-pick) :is(button, input) { text-shadow: inherit; }
+.ds-root.has-rain .ds-pick { text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 2px 16px rgba(0,0,0,.6); }
+.ds-root.has-rain .ds-pick :is(.pk-opt, .rn-views button)::after { box-shadow: 0 1px 3px rgba(0,0,0,.55); }
+.ds-root.has-rain :is(.ds-rail, .ds-top, .pk-opt, .rn-flow) svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.55)); }
+/* its options, in the picker */
+.rn-calm { margin: 0; text-align: center; font: 400 13px/1.4 var(--font-main); color: rgba(243,238,230,.6); }
+.rn-flow { display: flex; align-items: center; gap: 12px; width: min(290px, 100%); margin: 0 auto; box-sizing: border-box; padding: 2px 6px; }
+.rn-dr { flex: 0 0 auto; width: 9px; height: 12px; fill: #9fc4dc; stroke: none; }
+.rn-flow b { display: flex; justify-content: flex-end; gap: 2px; width: 53px; }
+.rn-flow input {
+  flex: 1; min-width: 0; height: 32px; margin: 0; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: pan-y;
+  background: linear-gradient(90deg, #9fc4dc var(--fv, 50%), rgba(255,255,255,.2) 0) center / 100% 4px no-repeat;
+}
+.rn-flow input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.rn-flow input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; }
+.rn-views { display: flex; justify-content: center; gap: 10px; padding-bottom: 14px; }
+.ds-pick .rn-views button { height: 44px; padding: 0 8px; border: 0; background: none; color: rgba(243,238,230,.45); font: 500 16px/1 var(--font-main); cursor: pointer; transition: color .15s; }
+html.sd-reduce-motion .ds-rain, html.sd-reduce-motion .ds-bg { transition: none; }
+
+/* The score in both popups, Reviews and Friends: larger and lighter (csharp-beta, Eric 12-26) */
+.s-home-v3 .ds-rsheet .v3-rev-card--split .v3-rsp-score .v3-rev-big-n { font-size: 28px; font-weight: 600; }
+/* …and no lines between the reviews, like the review feed (12-26) */
+.s-home-v3 .ds-rsheet .v3-rev-list .v3-rev-card { border-top-color: transparent !important; border-bottom-color: transparent !important; }
+.s-home-v3 .ds-rsheet .v3-rev-list .v3-rev-card::after { display: none !important; }
+/* …and the review feed's side margins: 10px + 5.5 = 15.5 from each edge (12-26) */
+.s-home-v3 .ds-rsheet .v3-rev-list { margin-left: 5.5px; margin-right: 5.5px; }
+.ds-fbody .ds-fr-row { margin-left: 5.5px; margin-right: 5.5px; }
+
+/* THE REVIEW CARD IN BOTH POPUPS, Reviews and Friends (csharp-beta, Eric 12-26): the score sits in the top row,
+   level with the photo and name, and the review runs the card's full width under both. */
+.s-home-v3 .ds-rsheet .v3-rev-card.v3-rev-card--page.v3-rev-card--split {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "top" "text" "acts" "foot";
+  grid-template-rows: auto;
+}
+.s-home-v3 .ds-rsheet .v3-rev-card--page.v3-rev-card--split .v3-rev-card-top { align-self: center; max-width: calc(100% - 88px); }
+.s-home-v3 .ds-rsheet .v3-rev-card--page.v3-rev-card--split .v3-rsp-side { grid-area: top; justify-self: end; align-self: center; margin-top: 0; }
+.s-home-v3 .ds-rsheet .v3-rev-card--page.v3-rev-card--split .v3-rsp-text { margin-top: 12px; }
+.s-home-v3 .ds-rsheet .v3-rev-card--page.v3-rev-card--split .v3-rev-name-row { max-width: 100%; }   /* a long name ends in … before the score */
+/* …and longer reviews show 7 lines before they fade, was 4 (Eric 12-26) */
+.s-home-v3 .ds-rsheet .v3-rev-card--page.v3-rev-card--split .v3-rsp-text { max-height: calc(1.4em * 7); }
+.s-home-v3 .ds-rsheet .v3-rev-card--page.v3-rev-card--split .v3-rsp-text.is-long {
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, rgba(0,0,0,.55) 86%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 72%, rgba(0,0,0,.55) 86%, transparent 100%);
+}
+
+/* THE REVIEW SHEET OVER HOME (csharp-beta, Eric 12-26): 15% of the screen stays clear above it,
+   so a tap there gets you back; no "Songs" heading; bigger track numbers and names.
+   Album sheet only, and only here: the album page keeps its own. */
+.ds-host .sd-log-sheet:not(.sd-log-sheet--song) { height: 85%; max-height: 85%; }
+.ds-host .sd-log-sheet .sd-log-songs-hd { display: none; }
+.ds-host .sd-log-sheet .sd-log-song-num { width: 20px; font-size: 13px; }
+.ds-host .sd-log-sheet .sd-log-song-title { font-size: 15px; line-height: 1.25; }
+/* …its songs' heart and comment 14 → 18px, no count beside the comment, and
+   Favorite · Listened · Listen later in that order (Eric 12-26) */
+.ds-host .sd-log-sheet .sd-log-song-fav svg, .ds-host .sd-log-sheet .sd-log-song-cmt svg { width: 18px; height: 18px; }
+.ds-host .sd-log-sheet .sd-log-song-cmt-n { display: none; }
+.ds-host .sd-log-sheet .sd-log-song-cmt { flex-basis: 26px; width: 26px; justify-content: center; }   /* the count's room goes to the song name */
+.ds-host .sd-log-sheet .sd-log-opt[data-k="fav"] { order: -1; }
+/* …and its score in Home's own number (.ds-big: same face, weight, spacing), a step bigger: 50 there, 58 here (Eric 12-26) */
+.ds-host .sd-log-sheet .sd-log-num {
+  font-family: var(--font-main); font-size: 58px; font-weight: 700; font-variation-settings: normal; font-stretch: normal;
+  line-height: .9; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+}

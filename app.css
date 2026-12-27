@@ -394,14 +394,18 @@
 .auth-hero { padding-top: 64px; gap: 18px; }
 .auth-belt { width: 96px; height: auto; overflow: visible; display: block; }
 .auth-belt-p {
-  fill: none; stroke: var(--text); stroke-width: 30; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: var(--text); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round;
   stroke-dasharray: 1; stroke-dashoffset: 1;
-  animation: auth-belt-draw .9s cubic-bezier(.45,0,.25,1) var(--d, 0s) forwards;
+  animation: auth-belt-draw .9s cubic-bezier(.45,0,.25,1) var(--d, 0s) forwards, auth-belt-gone .4s linear 1.5s forwards;
 }
+.auth-belt-f { fill: var(--text); opacity: 0; animation: auth-belt-fill .4s linear 1.5s forwards; }
+@keyframes auth-belt-fill { to { opacity: 1; } }
+@keyframes auth-belt-gone { to { opacity: 0; } }
 @keyframes auth-belt-draw { to { stroke-dashoffset: 0; } }
 .s-auth .auth-appname { width: 168px; height: 24px; opacity: 0; animation: auth-word-in .55s ease-out 1s forwards; }
 @keyframes auth-word-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-html.sd-reduce-motion .auth-belt-p { animation: none; stroke-dashoffset: 0; }
+html.sd-reduce-motion .auth-belt-p { animation: none; opacity: 0; }
+html.sd-reduce-motion .auth-belt-f { animation: none; opacity: 1; }
 html.sd-reduce-motion .s-auth .auth-appname { animation: none; opacity: 1; }
 
 .auth-body {
@@ -5957,11 +5961,14 @@ body.sd-return .s-home-v3--review .v3-body { animation: rvpIn .34s ease-out back
   background: var(--sd-line); pointer-events: none;
 }
 .s-home-v3 .v3-rev-card.v3-rev-card--feed:last-child::after { display: none; }
+.s-home-v3 .v3-feed-items .v3-rev-card.v3-rev-card--feed { border-bottom-color: transparent; }   /* .v3-rev-card's own fainter line, under the one below */
+.s-home-v3 .v3-feed-items .v3-rev-card.v3-rev-card--feed::after { display: none; }   /* TRYING: no lines between the review feed's cards (csharp-beta, Eric 12-26); delete to bring them back */
 .s-home-v3 .v3-rev-card--feed .v3-rev-name  { color: var(--sd-ink); }
 
 .s-home-v3 .v3-rev-card--feed .v3-rev-sub   { color: var(--sd-ink3); }
 .s-home-v3 .v3-rev-card--feed .v3-rev-big-n { color: var(--sd-ink); }
 .s-home-v3 .v3-rev-card--feed .v3-rev-text  { color: var(--sd-ink2); }
+.s-home-v3:not(.s-home-v3--light) .v3-feed-items .v3-rev-card--feed .v3-rev-text { color: rgba(232,226,214,.78); }   /* the review feed: brighter, was .55 (csharp-beta, Eric 12-26) */
 /* csharpuser (2026-09-24): just the one name on the feed's cards — no @handle (Eric). */
 .s-home-v3 .v3-rev-card--feed .v3-rev-sub { display: none; }
 .s-home-v3--light .v3-rev-card--feed .v3-rev-text { color: rgba(26,18,8,0.9); }   /* 90% ink on cream (Eric, 2026-09-18) — --sd-ink2 read too faint for a paragraph */
@@ -8349,6 +8356,9 @@ body.sd-return .s-home-v3--review .v3-body { animation: rvpIn .34s ease-out back
   display: inline-flex; align-items: center; justify-content: center;
 }
 .sds-back svg { width: 22px; height: 22px; }
+/* The Search page is a nav page: no back button, the bar runs edge to edge (csharp-beta, Eric 12-26). The + page keeps its own. */
+.sds-overlay:not(.sds-overlay--review) .sds-back { display: none; }
+.sds-overlay:not(.sds-overlay--review) .sds-top { padding-left: 16px; padding-right: 16px; }
 .sds-inputwrap {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
   height: 38px; padding: 0 12px; border-radius: 999px;
@@ -12681,12 +12691,7 @@ body.sd-pro .shop-tile--event.is-pro .shop-ev-art { filter: none; opacity: 1; }
 /* It stands IN FOR THE TABS: same row, same height (a tab is 9 + 11 of
    padding round a 12px line), same hairline under it — so switching between
    Search and Write a review moves nothing above or below it. */
-.sds-overlay--review .sds-mode {
-  display: block; padding: 8px 16px 10px;
-  font-family: var(--font-main); font-size: 14px; font-weight: 800; line-height: 18px;
-  color: #e8e2d6;
-  border-bottom: 1px solid rgba(255,255,255,0.07);
-}
+/* No heading any more: the search bar itself says "Rate an album" (csharp-beta, Eric 12-26) */
 .sds-overlay--review .sds-tabs { display: none; }
 .sds-row-go {
   flex-shrink: 0; padding: 5px 10px; border-radius: 999px;
@@ -13397,7 +13402,8 @@ html.sd-wire .wall2-art--artist[style*="url("] {
 }
 .sd-intro.is-out { opacity: 0 !important; pointer-events: none; }
 .sd-intro-logo { width: 34%; max-width: 150px; overflow: visible; }
-.sd-intro-draw { fill: none; stroke: var(--sd-intro-ink); stroke-width: 26; stroke-linecap: round; stroke-linejoin: round; }
+.sd-intro-draw { fill: none; stroke: var(--sd-intro-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.sd-intro-fill { fill: var(--sd-intro-ink); opacity: 0; }
 .sd-intro-holes { fill: var(--sd-intro-ink); opacity: 0; transform-box: view-box; transform-origin: 969.17px 833.22px; }
 .sd-intro-word {
   width: 46%; max-width: 190px; aspect-ratio: 1749 / 249; opacity: 0;
@@ -14073,16 +14079,17 @@ html.sd-reduce-motion *, html.sd-reduce-motion *::before, html.sd-reduce-motion 
    climb left to right — each over the one before it — and the +N count is the
    rightmost and on top. */
 .sds-fcard { position: relative; }
-.sds-fcard .sds-fstack { position: absolute; top: 6px; left: 6px; margin: 0; padding: 0 0 0 8px; z-index: 1; }
+.sds-fcard .sds-fstack { position: absolute; top: 10px; left: 10px; margin: 0; padding: 0 0 0 8px; z-index: 1; }
 .sds-fstack .sds-fface { position: relative; }
 .sds-fstack .sds-fface:nth-child(1) { z-index: 1; }
 .sds-fstack .sds-fface:nth-child(2) { z-index: 2; }
 .sds-fstack .sds-fface:nth-child(3) { z-index: 3; }
 .sds-fstack .sds-fface--more { z-index: 4; }
-/* Closer (overlap 8 → 12px) with a thin WHITE ring (Eric 11-16), both themes. */
+/* Closer (overlap 8 → 12px) (Eric 11-16); the white ring is gone (12-26), a drop shadow instead. */
 .sds-fcard .sds-fstack { padding-left: 12px; }
-.sds-fstack .sds-fface { margin-left: -12px; box-shadow: 0 0 0 1px #fff; }
-.sds-overlay--light .sds-fstack .sds-fface { box-shadow: 0 0 0 1px #fff; }
+.sds-fstack .sds-fface { margin-left: -12px; }
+.sds-overlay--light .sds-fstack .sds-fface { box-shadow: 0 3px 10px rgba(0,0,0,.7), 0 1px 3px rgba(0,0,0,.5); }
+.sds-fcard .sds-fstack .sds-fface { width: 27.7px; height: 27.7px; font-size: 10.5px; box-shadow: 0 3px 10px rgba(0,0,0,.7), 0 1px 3px rgba(0,0,0,.5); }   /* 26 → 24.7 → 27.7px, and 6 → 10px in from the corner above (csharp-beta, Eric 12-26) */
 
 .sds-fsheet { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .sds-fsheet-scrim { position: absolute; inset: 0; background: rgba(0,0,0,0.5); opacity: 0; transition: opacity .2s ease; }
@@ -14173,15 +14180,25 @@ html.sd-reduce-motion *, html.sd-reduce-motion *::before, html.sd-reduce-motion 
 .sds-overlay--light .sds-wtog { background: rgba(26,18,8,.07); }
 .sds-overlay--light .sds-wtog-b { color: rgba(26,18,8,.6); }
 .sds-overlay--light .sds-wtog-b.on { background: #1a1208; color: #e4ddd0; }
+/* LIKE THE REVIEW FEED'S TABS (csharp-beta, Eric 12-26: "get rid of the bubble …
+   make them look like the friends / popular / your reviews / import"): bare
+   words, white when on, faint when off, the same size. */
+.sds-sec--listens .sds-wtog { display: flex; justify-content: center; gap: 26px; padding: 0; border-radius: 0; background: none; container-type: inline-size; }
+.sds-sec--listens .sds-wtog-b { padding: 6px 2px 5px; border-radius: 0; font: 500 18px/1.2 var(--font-main); font-size: clamp(15px, 5.09cqw, 19.5px); letter-spacing: -.025em; color: rgba(255,255,255,.5); }
+.sds-sec--listens .sds-wtog-b.on { background: none; color: #fff; }
+.sds-sec--listens .sds-wtog-b sup { font-size: 10px; font-weight: 500; letter-spacing: 0; margin-top: 0; }
+.sds-overlay--light .sds-sec--listens .sds-wtog-b { color: rgba(26,18,8,.5); }
+.sds-overlay--light .sds-sec--listens .sds-wtog-b.on { color: #1a1208; }
+.sds-overlay--light .sds-sec--listens .sds-wtog, .sds-overlay--light .sds-sec--listens .sds-wtog-b.on { background: none; }
 .sds-overlay--light .sds-wcap-t, .sds-overlay--light .sds-wcap-r b { color: #1a1208; }
 .sds-overlay--light .sds-wcap-s { color: rgba(26,18,8,.55); }
 
 
 /* POSTS SINCE HOME (csharpdeveloper 11-09, sdPostBump in app.js): a superscript
-   on the Home icon in the accent colour, counting posts made since you were last
+   on the Reviews (quill) icon in the accent colour, counting posts made since you were last
    home. The number is a CSS counter fed from <html>'s --sd-posts. */
-html.sd-has-posts .v3-nav-item[title="Home"] { position: relative; }
-html.sd-has-posts .v3-nav-item[title="Home"]::after {
+html.sd-has-posts .v3-nav-item[title="Reviews"] { position: relative; }
+html.sd-has-posts .v3-nav-item[title="Reviews"]::after {
   counter-reset: sdposts var(--sd-posts);
   content: counter(sdposts);
   position: absolute; left: 50%; top: 50%; margin: -17px 0 0 9px;
@@ -14691,6 +14708,20 @@ html.sd-reduce-motion .v3-bottom-nav.is-quick .v3-nav-dots i { animation: none; 
   letter-spacing: 0; border-radius: 0; padding: 6px 2px 5px; overflow: visible;
 }
 .s-home-v3 .prof-picks-seg .wall2-cat.prof-picks-tab.active { background: none; box-shadow: none; }
+
+/* THE REVIEW FEED'S TABS = TRENDING'S "POPULAR" (csharp-beta, Eric 2026-12-26:
+   "larger and the same color as the popular in trending"): DM Sans 500, white,
+   the ones you're not on faint, no gold and no line. As large as four fit
+   (5.5% of the bar), then 3px smaller, then 1.5 back (Eric): 18.2px on a 390 phone. Not the profile's bar, which
+   shares the class. */
+.s-home-v3 .wall2-bar.v3-feed-tabs:not(.prof-picks-seg) { container-type: inline-size; align-self: stretch; }
+.s-home-v3 .wall2-bar.v3-feed-tabs:not(.prof-picks-seg) .wall2-cat {
+  font: 500 18px/1.2 var(--font-main); font-size: clamp(15px, 5.09cqw, 19.5px); letter-spacing: -.025em; white-space: nowrap;
+  border-bottom-color: transparent; color: rgba(255,255,255,.5);
+}
+.s-home-v3 .wall2-bar.v3-feed-tabs:not(.prof-picks-seg) .wall2-cat.active { color: #fff; border-bottom-color: transparent; }
+.s-home-v3--light .wall2-bar.v3-feed-tabs:not(.prof-picks-seg) .wall2-cat { color: rgba(26,18,8,.5); }
+.s-home-v3--light .wall2-bar.v3-feed-tabs:not(.prof-picks-seg) .wall2-cat.active { color: #1a1208; }
 
 /* PROFILE ON HOME'S MARGINS (csharpdeveloper, Eric 11-23: "same margins as the
    homepage for the profile … the songs are a bit close together inside and the

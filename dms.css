@@ -12,6 +12,15 @@
   display: none;
 }
 html.sd-dm-has .v3-bubble--dm::after { display: block; }
+/* every header's Messages plane and Profile's gear: Trending's plane exactly, .ds-dmbtn in
+   doomscroll.css: no bubble, 27px, the same spot (csharp-beta, Eric 12-26) */
+.s-home-v3 .v3-bubble--bare, .s-home-v3 .v3-bubble--bare:hover {
+  width: 50px; height: 50px; margin: -5px -5px -11px 0; padding: 0; border: 0; background: none; box-shadow: none; color: #fff;
+}
+.s-home-v3--light .v3-bubble--bare, .s-home-v3--light .v3-bubble--bare:hover { color: #1a1208; }
+.s-prof2[style*="--pf-fg:"] .v3-bubble--bare, .s-prof2[style*="--pf-fg:"] .v3-bubble--bare:hover { color: var(--pf-fg); }   /* a profile with its own theme */
+.v3-bubble--bare svg { width: 27px; height: 27px; margin: 0; opacity: .9; }
+.v3-bubble--bare::after { top: 6px; right: 5px; }
 .s-prof2:not(.s-prof2--guest) .v3-bubble--dm { display: none; }   /* your own profile has the gear there */
 
 .sd-dm {
@@ -39,6 +48,8 @@ html.sd-dm-has .v3-bubble--dm::after { display: block; }
 .sd-dm-ic:active { background: rgba(255,255,255,.08) !important; }
 .sd-dm-ic svg { width: 22px; height: 22px; }
 .sd-dm-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+/* the inbox's title = Trending's "Popular" (.ds-genbtn; csharp-beta, Eric 12-26) */
+.sd-dm-inbox .sd-dm-title { font-size: 22px; font-weight: 500; line-height: 1.2; letter-spacing: -.025em; }
 
 .sd-dm-av {
   display: block; flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%;
@@ -327,26 +338,30 @@ html.sd-reduce-motion .sd-dm-bento .cdi { animation: none; }
 html.sd-pn-new .v3-bubble--notes::after { display: block; }
 
 /* the patch notes page, inside the phone screen */
+/* MINIMAL (csharp-beta, Eric 12-26): drops down from the top; a date, a title and a
+   few short lines each, no bullets, boxes or rules. Title = Trending's "Popular". */
 .sd-pn {
   position: absolute; inset: 0; z-index: 9100; display: flex; flex-direction: column;
   padding-top: var(--sd-sat, 0px);
-  background: #0f0f11; color: #ececec; font-family: 'DM Sans', var(--font-main), sans-serif;
-  transform: translateX(-100%); transition: transform .26s cubic-bezier(.2,.7,.2,1);
+  background: #0f0f11; color: #fff; font-family: 'DM Sans', var(--font-main), sans-serif;
+  transform: translateY(-101%); transition: transform .32s cubic-bezier(.22, 1, .36, 1);
 }
 .sd-pn.open { transform: none; }
-.sd-pn-hd { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; padding: 8px 10px 6px; flex: 0 0 auto; }
-.sd-pn-hd b { text-align: center; font-size: 17px; }
-.sd-pn-x { width: 40px; height: 40px; padding: 8px; border: 0; background: none; color: inherit; cursor: pointer; }
+html.sd-reduce-motion .sd-pn { transition: none; }
+.sd-pn-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 6px 24px; flex: 0 0 auto; }
+.sd-pn-hd b { font-size: 22px; font-weight: 500; line-height: 1.2; letter-spacing: -.025em; }
+.sd-pn-x { width: 44px; height: 44px; padding: 10px; border: 0; background: none; color: inherit; cursor: pointer; }
 .sd-pn-x svg { width: 100%; height: 100%; display: block; }
-.sd-pn-list { flex: 1; overflow-y: auto; padding: 4px 18px 40px; overscroll-behavior: contain; }
-.sd-pn-entry { padding: 16px 0 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
-.sd-pn-entry:last-child { border-bottom: 0; }
-.sd-pn-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #8f8f96; }
-.sd-pn-meta i { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 3px 7px; border-radius: 999px; background: #e8a83c; color: #121214; }
-.sd-pn-entry h3 { margin: 6px 0 10px; font-size: 18px; font-weight: 700; }
-.sd-pn-entry ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
-.sd-pn-entry li { font-size: 14.5px; line-height: 1.42; color: #d6d6da; }
-.sd-pn-entry li::marker { color: #e8a83c; }
+.sd-pn-list { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px calc(48px + var(--sd-sab, 0px)); overscroll-behavior: contain; }
+.sd-pn-entry { padding-bottom: 38px; }
+.sd-pn-date { font-size: 13px; opacity: .5; }
+.sd-pn-entry h3 { margin: 4px 0 10px; font-size: 19px; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; }
+.sd-pn-entry p { margin: 0 0 7px; font-size: 16px; line-height: 1.45; opacity: .8; }
+.sd-pn-foot { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
+.sd-pn-pick { display: flex; align-items: center; gap: 18px; font-size: 15px; }
+.sd-pn-pick b { flex: 1; font-weight: 400; opacity: .5; }
+.sd-pn-pick button { min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; opacity: .45; cursor: pointer; }
+.sd-pn-pick button.on { opacity: 1; font-weight: 600; }
 
 /* an interaction, in a chat */
 .sd-dm-actmsg { flex-direction: column; align-items: flex-start; gap: 4px; }

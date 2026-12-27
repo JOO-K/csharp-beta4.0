@@ -10,20 +10,6 @@
    The app's light palette: page #e4ddd0, card #d8d0c1, ink #1a1208.
    Loaded LAST so equal-weight dark rules lose. */
 
-/* ── patch notes' Appearance switch (both themes) ── */
-.sd-pn-theme {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin: 6px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.06);
-}
-.sd-pn-theme > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.sd-pn-theme b { font-size: 14.5px; }
-.sd-pn-theme i { font-style: normal; font-size: 12px; opacity: .55; }
-.sd-pn-seg { display: inline-flex; flex: 0 0 auto; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.08); }
-.sd-pn-seg button {
-  border: 0; background: none; color: inherit; padding: 7px 13px; border-radius: 999px; cursor: pointer;
-  font: 700 12.5px/1 'DM Sans', sans-serif; opacity: .65;
-}
-.sd-pn-seg button.on { background: #e8a83c; color: #121214; opacity: 1; }
 .sd-pn.sd-pn-instant { transition: none; }
 
 html.sd-light {
@@ -33,12 +19,6 @@ html.sd-light {
 
 /* ── patch notes ── */
 html.sd-light .sd-pn { background: var(--sdl-bg); color: var(--sdl-ink); }
-html.sd-light .sd-pn-entry { border-bottom-color: var(--sdl-line); }
-html.sd-light .sd-pn-meta { color: var(--sdl-ink3); }
-html.sd-light .sd-pn-entry li { color: rgba(26,18,8,.82); }
-html.sd-light .sd-pn-entry li::marker { color: #b06a2a; }
-html.sd-light .sd-pn-theme { background: var(--sdl-card); }
-html.sd-light .sd-pn-seg { background: rgba(26,18,8,.08); }
 
 /* ── Messages ── */
 html.sd-light .sd-dm,
@@ -158,12 +138,9 @@ html.sd-light { --sdl-acc: #1e90ff; --sdl-acc-soft: rgba(30,144,255,.14); }
 html.sd-light .v3-bubble--notes::after,
 html.sd-light .sd-dm-dot { background: #1e90ff; }
 html.sd-light .sd-dm-badge,
-html.sd-light .sd-pn-meta i,
-html.sd-light .sd-pn-seg button.on,
 html.sd-light .sd-dm .sd-dm-followback:not(.on),
 html.sd-light .sd-st-plus { background: #1e90ff; color: #fff; }
 html.sd-light .sd-dm-send { background: #1e90ff !important; color: #fff !important; }
-html.sd-light .sd-pn-entry li::marker { color: #1e90ff; }
 html.sd-light .sd-dm-act--milestone .sd-dm-actic,
 html.sd-light .sd-st-pr,
 html.sd-light .sd-dm-rate b, html.sd-light .sd-dm-rev b { color: #1e90ff; }

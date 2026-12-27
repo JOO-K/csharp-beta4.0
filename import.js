@@ -296,11 +296,11 @@
   const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   /* ONE FIXED RETURN ADDRESS on the live site (12-04: Spotify answered
      "redirect_uri: Not matching configuration" on Eric's phone). The page can
-     be open as /CSHARP-developer/, /csharp-developer/, …/index.html, and
+     be open as /csharp-beta4.0/, …/index.html, and
      Spotify wants the registered string byte for byte — so on github.io it's
      always the canonical one. Local servers use their own address. */
   const redirect = () => /\.github\.io$/i.test(location.hostname)
-    ? 'https://joo-k.github.io/CSHARP-developer/'
+    ? 'https://joo-k.github.io/csharp-beta4.0/'
     : location.origin + location.pathname;
   async function spStart() {
     const verifier = b64u(crypto.getRandomValues(new Uint8Array(48)));

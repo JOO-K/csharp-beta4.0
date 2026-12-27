@@ -23,7 +23,7 @@
        cloud), with floating genre tags. Drag to orbit.
        Record makes a WebM (VP9 keeps the alpha in Chrome).
 
-     All settings persist in localStorage (sddev:pd-assets:*).
+     All settings persist in localStorage (sdbeta:pd-assets:*).
      Every size / blur / grain value is RELATIVE to the canvas, so the
      small preview and the full-size export match.
      ============================================================ -->
@@ -124,7 +124,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 /* ------------------------------------------------------------------ state */
-const KEY = 'sddev:pd-assets:';
+const KEY = 'sdbeta:pd-assets:';
 const load = (k, d) => { try { return Object.assign(structuredClone(d), JSON.parse(localStorage.getItem(KEY + k)) || {}); } catch { return structuredClone(d); } };
 const save = () => { localStorage.setItem(KEY + 'G', JSON.stringify(G)); localStorage.setItem(KEY + 'T', JSON.stringify(T)); localStorage.setItem(KEY + 'UI', JSON.stringify(UI)); };
 

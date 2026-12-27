@@ -12,7 +12,7 @@
    · Conversations are MOCK, seeded per friend (`seedThread`, stable — never
      rolled), some carrying an album card from that friend's own reviews; a
      tap on the card opens the album page.
-   · What you send is kept in localStorage `sd-dms-v1` (the sddev: shim
+   · What you send is kept in localStorage `sd-dms-v1` (the sdbeta: shim
      prefixes it), and the friend "types" and answers once from `REPLIES`.
    · Unread count rides on the bubble through one CSS variable on <html>
      (`--sd-dm-n`), so no header has to be re-rendered to show it.
@@ -22,7 +22,7 @@
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const OFFICIAL = 'spindeck';
   const face = u => {
-    if (u === OFFICIAL) return 'images/spindeck-appicon.png';
+    if (u === OFFICIAL) return 'images/spindeck-app-v2.png';
     try { const pics = typeof ntfPeople === 'function' ? ntfPeople() : {}; if (pics[u]) return pics[u]; } catch (e) {}
     return typeof feedFace === 'function' ? feedFace(u) : '';
   };
@@ -382,7 +382,6 @@
         <label class="sd-dm-search">${I.search}<input type="search" placeholder="Search friends" autocomplete="off"></label>
         <div class="sd-dm-list">
           <div class="sd-ra-slot"></div>
-          <div class="sd-dm-lbl">Messages</div>
           <div class="sd-dm-chats"></div>
         </div>
       </section>
@@ -676,11 +675,13 @@
       }, 1400);
     }, 700);
   }
-  function close() {
+  /* back = the inbox was simply put away (its X / Esc), not left for an album or profile */
+  function close(back) {
     if (!OV) return;
     const ov = OV; OV = null; CUR = null; clearTimeout(typingT);
     ov.classList.remove('open');
     setTimeout(() => ov.remove(), 260);
+    document.dispatchEvent(new CustomEvent('sd-dm-close', { detail: { back: back === true } }));   // Swipe picks up again (doomscroll.js)
   }
 
   /* ANY DEEZER ALBUM / ARTIST (11-30): a card opens even when that record
@@ -820,7 +821,7 @@
       if (alb) { openAlbumAny(alb.dataset.alb, alb.dataset.art, +alb.dataset.dz || 0); return; }
       if (a) {
         const act = a.dataset.act;
-        if (act === 'close') close();
+        if (act === 'close') close(true);
         else if (act === 'new') show('new');
         else if (act === 'activity') openActivity();
         else if (act === 'new-back' || act === 'thread-back') { CUR = null; clearTimeout(typingT); show('inbox'); paintInbox(); }
@@ -840,7 +841,7 @@
       if (sf) { if (!(window.sdStoryTap && window.sdStoryTap(sf, OV, e))) openThread(sf.dataset.st); return; }
       if (u) openThread(u.dataset.u);
     });
-    OV.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    OV.addEventListener('keydown', e => { if (e.key === 'Escape') close(true); });
     requestAnimationFrame(() => OV && OV.classList.add('open'));
   };
 

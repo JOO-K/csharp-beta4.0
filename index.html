@@ -3,16 +3,16 @@
 <head>
   <!-- three.js for the Illenium promo's room (promo-room.js, loaded only when opened); must come before any module loads -->
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
-  <!-- ITS OWN STORAGE (csharpdeveloper, 2026-11-09). CSHARP-user and
+  <!-- ITS OWN STORAGE (csharp-beta, 2026-12-26). CSHARP-user and
        CSHARP-live share this origin (joo-k.github.io), and localStorage is per
-       ORIGIN, not per path, so without this the dev site would read and write
-       the testers' keys. Every key is stored as sddev:<key>; code below never
+       ORIGIN, not per path, so without this the beta site would read and write
+       the testers' keys. Every key is stored as sdbeta:<key>; code below never
        sees the prefix. The roadmap board stays shared. Must run before any
        other script touches storage. -->
   <script>
     (function () {
       try {
-        var ls = window.localStorage, P = 'sddev:', S = Storage.prototype;
+        var ls = window.localStorage, P = 'sdbeta:', S = Storage.prototype;
         var g = S.getItem, s = S.setItem, r = S.removeItem;
         var own = function (st, k) {
           return st === ls && typeof k === 'string' && k.indexOf(P) !== 0 && k.indexOf('spindeck-roadmap') !== 0;
@@ -61,16 +61,16 @@
     } catch (e) {}
   })();</script>
   <title>Spindeck — Mockup (review-only)</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png?v=2">
-  <link rel="icon" type="image/png" sizes="512x512" href="images/spindeck-appicon.png?v=2">
-  <link rel="apple-touch-icon" sizes="180x180" href="images/spindeck-appicon-180.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-v2-32.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="images/spindeck-app-v2.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="images/spindeck-app-v2-180.png">
   <meta name="theme-color" content="#111116">
   <!-- HOME-SCREEN APP (Eric, 2026-09-26: "on their phone it should be like the
        app, nothing else"): added to the home screen, the site opens standalone —
        no address bar, no browser toolbar — so the app gets the whole screen and
        a session records the whole screen (in Safari the bars leave it ~660px
        tall, and that short viewport is what a replay showed). -->
-  <link rel="manifest" href="manifest.json?v=2">
+  <link rel="manifest" href="manifest.json?v=3">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -78,13 +78,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..900&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=SUSE+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=171">
-  <link rel="stylesheet" href="app.css?v=851">
+  <link rel="stylesheet" href="style.css?v=172">
+  <link rel="stylesheet" href="app.css?v=868">
   <link rel="stylesheet" href="roadmap.css?v=6">
-  <link rel="stylesheet" href="doomscroll.css?v=78">
+  <link rel="stylesheet" href="doomscroll.css?v=120">
   <link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Michroma&family=Anton&family=Barlow+Condensed:wght@300;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="promos.css?v=16">
-  <link rel="stylesheet" href="dms.css?v=22">
+  <link rel="stylesheet" href="dms.css?v=26">
   <!-- STORIES parked 12-02 (Eric: too much for users right now, maybe later).
        stories.js/.css stay on disk; DMs fall back to the plain friends row and
        the share page drops "Your story". To bring it back, re-add the stories.css
@@ -92,9 +92,9 @@
        Not written as tags: the AUTO-UPDATE check reads ?v= even in comments. -->
   <link rel="stylesheet" href="sharepage.css?v=4">
   <link rel="stylesheet" href="import.css?v=17">
-  <link rel="stylesheet" href="light.css?v=5">
-  <link rel="stylesheet" href="quotes.css?v=18">
-  <link rel="stylesheet" href="player.css?v=16">
+  <link rel="stylesheet" href="light.css?v=6">
+  <link rel="stylesheet" href="quotes.css?v=19">
+  <link rel="stylesheet" href="player.css?v=17">
   <link rel="stylesheet" href="assets.css?v=2">
 </head>
 <body>
@@ -136,7 +136,7 @@
 
       <div class="tb-section center">
         <span class="tb-brand">
-          <img class="vinyl-icon" src="images/spindeck-icon-white.png" alt="">
+          <img class="vinyl-icon" src="images/spindeck-mark-v2-white.png" alt="">
           <span class="tb-name" role="img" aria-label="Spindeck"></span>
           <span class="tb-tag tb-dev">mockup</span>
         </span>
@@ -376,30 +376,35 @@
   <!-- GENERATED by tools/build_personas.py from personas/*.csv — must load after
        data.js (it swaps ARCHIVE) and before app.js (which applies the persona). -->
   <script src="personas.js?v=9"></script>
-  <script src="screens.js?v=431"></script>
+  <script src="screens.js?v=436"></script>
   <!-- 0.14b: anime.js draws the logo between onboarding and home (sdHomeIntro, end of app.js). -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.2/anime.min.js"></script>
-  <script src="app.js?v=573"></script>
+  <script src="app.js?v=581"></script>
   <!-- Quick share — needs app.js first (computeAlbumColors, albumDraft, shellAlbum). -->
   <!-- Festival tags (from csharpuserlive, 2026-10-23) — wraps profTags /
        profTagsHtml / pfeTagChips / openProfEditor, so after app.js. -->
   <script src="fests.js?v=3"></script>
   <!-- ARTIST PROMOS (12-10): mock album ads in Swipe, every 4th card (Genres page switch). Before doomscroll.js. -->
   <script src="promos.js?v=18"></script>
-  <script src="doomscroll.js?v=99"></script>
+  <!-- THE FEED PICKER's choices (csharp-beta 12-26, from the website): before doomscroll.js. -->
+  <script src="genrelists.js?v=1"></script>
+  <script src="picks.js?v=1"></script>
+  <!-- RAIN ON THE GLASS behind Swipe (csharp-beta 12-26, from the website): before doomscroll.js. -->
+  <script src="rain.js?v=4"></script>
+  <script src="doomscroll.js?v=124"></script>
   <script src="wavebar.js?v=2"></script>
   <!-- MESSAGES (csharpdeveloper, 11-30): the DM inbox behind the header's paper plane. -->
-  <script src="dms.js?v=21"></script>
+  <script src="dms.js?v=24"></script>
   <script src="quotes.js?v=28"></script>
   <script src="lyrics-live.js?v=6"></script>
   <script src="player.js?v=25"></script>
-  <script src="share.js?v=25"></script>
+  <script src="share.js?v=26"></script>
   <!-- KOREAN UI (12-01): translates the rendered interface; reviews stay as written. -->
-  <script src="i18n.js?v=7"></script>
+  <script src="i18n.js?v=9"></script>
   <!-- THE RATING DOT (12-04): every "4.5" gets a round dot with a hair of space. -->
   <script src="ratingdot.js?v=3"></script>
   <!-- IMPORT YOUR MUSIC (12-04): RYM / Spotify / Apple exports, from the profile. -->
-  <script src="import.js?v=11"></script>
+  <script src="import.js?v=12"></script>
   <!-- Roadmap overlay. Independent of the prototype — loads last, touches
        nothing in app.js, and only runs when the toolbar button is pressed. -->
   <script src="roadmap.js?v=8"></script>
@@ -410,8 +415,8 @@
        two toolbar buttons call into it. -->
   <!-- The shared-element transition: a tapped cover or face glides into its
        place on the next screen. app.js calls in through typeof sdMorph. -->
-  <script src="morph.js?v=4"></script>
-  <script src="patchnotes.js?v=11"></script>
+  <script src="morph.js?v=5"></script>
+  <script src="patchnotes.js?v=13"></script>
   <!-- The session recorder (user testing): records the tester's session to
        a Supabase storage bucket the site can only add to. Loads its own
        libraries only when it is configured and the page is in testing mode.
@@ -467,30 +472,6 @@
       window.addEventListener('load', check);
       document.addEventListener('visibilitychange', check);
       window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
-    })();
-  </script>
-  <script>
-    /* sdPaintTopBar (2026-12-14): the band behind the iPhone's clock (the top
-       safe-area padding of #mobile-app, see style.css) takes the colour of the
-       first solid background just under it, so it matches home, Swipe, DMs… */
-    (function () {
-      var app = document.getElementById('mobile-app'), last = '';
-      if (!app) return;
-      function solid(c) { return c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c); }
-      function paint() {
-        var pad = parseFloat(getComputedStyle(app).paddingTop) || 0;
-        if (!pad || app.offsetParent === null) return;
-        var el = document.elementFromPoint(window.innerWidth / 2, pad + 2), c = '';
-        while (el && el !== app && el !== document.body) {
-          var b = getComputedStyle(el).backgroundColor;
-          if (solid(b)) { c = b; break; }
-          el = el.parentElement;
-        }
-        if (c && c !== last) { last = c; app.style.backgroundColor = c; }
-      }
-      setInterval(paint, 250);
-      window.addEventListener('pageshow', paint);
-      paint();
     })();
   </script>
 </body>

@@ -157,7 +157,7 @@
   const FEED_CD = '.ds-fixcd, .qs-cd, .cp-deck .cp-cd-disc';
   const pictureFor = t => {
     const feed = t.closest('.ds-root, .qs-root, .cp-root');
-    if (feed && !t.closest('.ds-rsheet, .ds-gsheet, .wg-sheet')) {
+    if (feed && !t.closest('.ds-rsheet, .ds-gsheet, .ds-pick, .wg-sheet')) {
       const cd = [...feed.querySelectorAll(FEED_CD)].find(shown);
       if (cd && !t.closest('[style*="background-image"]')) return cd;
     }

@@ -1181,12 +1181,11 @@ async function buildStoryCard(spec) {
   g.save(); g.globalAlpha = 0.92;
   if (word) { const ww = word.width * (WH / word.height); g.drawImage(word, lx - ww, LB - WH / 2, ww, WH); lx -= ww + 20; }
   g.restore();
-  const k = LH / 1005, LW = 1140 * k;
+  const k = LH / 221, LW = LH;
   g.save();
-  g.translate(lx - LW, LB - LH / 2); g.scale(k, k); g.translate(20, 20);
-  g.strokeStyle = 'rgba(243,238,230,0.92)'; g.lineWidth = 34; g.lineCap = 'round'; g.lineJoin = 'round';
-  if (typeof SD_INTRO_BELT === 'string' && typeof Path2D === 'function') g.stroke(new Path2D(SD_INTRO_BELT));
-  [[480.68, 479.79, 409.75], [480.68, 479.79, 41.85], [969.17, 833.22, 79.7]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); });
+  g.translate(lx - LW, LB - LH / 2); g.scale(k, k);
+  g.fillStyle = 'rgba(243,238,230,0.92)';
+  if (typeof SD_MARK === 'string' && typeof Path2D === 'function') g.fill(new Path2D(SD_MARK), 'evenodd');   // the new solid mark (12-26)
   g.restore();
   return cv;
 }

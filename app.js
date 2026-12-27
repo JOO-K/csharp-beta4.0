@@ -1743,7 +1743,7 @@ function svcB64url(buf) {
   return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function svcRedirect() {   // the registered address, byte for byte, on the live site (12-04)
-  return /\.github\.io$/i.test(location.hostname) ? 'https://joo-k.github.io/CSHARP-developer/' : location.origin + location.pathname;
+  return /\.github\.io$/i.test(location.hostname) ? 'https://joo-k.github.io/csharp-beta4.0/' : location.origin + location.pathname;
 }
 async function svcSpotifyStart() {
   const rnd = crypto.getRandomValues(new Uint8Array(48));
@@ -1994,7 +1994,7 @@ const PLNEW = { name: '', cover: null, privacy: 'public', songs: [], q: '', mode
    getting its empty fallback — so the edit page opened with a blank name, no
    cover and Public selected, whatever the playlist actually was. */
 window.PLNEW = PLNEW;
-const PLNEW_FALLBACK_COVER = 'images/spindeck-appicon.png';
+const PLNEW_FALLBACK_COVER = 'images/spindeck-app-v2.png';
 
 // Every song in the archive, flattened once — songsFor() is deterministic per
 // album, so the pool is stable across renders and a row keeps its identity.
@@ -3824,7 +3824,7 @@ window.rvpBack = function () {
   const body = document.querySelector('.s-rvp .v3-body');
   rvpSlideOut(body, () => {
     document.body.classList.add('sd-return');
-    goBack('home');
+    goBack('wall');
     setTimeout(() => document.body.classList.remove('sd-return'), 600);
     // Back to the same spot you opened the review from (rvpOpenFrom).
     const from = window._rvpFrom; window._rvpFrom = null;
@@ -5446,9 +5446,9 @@ function wallBrowseSections() {
   const genres = wallTabGenres().map(g => ({ label: g, genre: g, pic: pics[g] || '' }));
   const dzRel = WB_DZ && WB_DZ.rel.length ? WB_DZ.rel : null, dzTop = WB_DZ && WB_DZ.top.length ? WB_DZ.top : null;
   return [
-    { title: 'New Releases',   sub: dzRel ? 'Out now on Deezer' : 'Popular releases', kind: 'album', items: dzRel ? top(dzRel) : top(A.slice().sort((a, b) => (yr(b) - yr(a)) || (rc(b) - rc(a)))) },
-    { title: 'Start Listening', sub: 'Curated for you', kind: 'album', items: shuffled(A, 'wb::start') },
-    ...(dzTop ? [{ title: 'Top Albums', sub: 'Most played on Deezer', kind: 'album', items: top(dzTop) }] : []),
+    { title: 'New Releases',   kind: 'album', items: dzRel ? top(dzRel) : top(A.slice().sort((a, b) => (yr(b) - yr(a)) || (rc(b) - rc(a)))) },
+    { title: 'Start Listening', kind: 'album', items: shuffled(A, 'wb::start') },
+    ...(dzTop ? [{ title: 'Top Albums', kind: 'album', items: top(dzTop) }] : []),
     { title: 'Genres',         kind: 'tile',  items: genres },
     { title: 'Decades',        kind: 'tile',  items: decades },
     { title: 'Events', kind: 'promo', items: WALL_EVENTS.slice(0, 4) },
@@ -9152,8 +9152,8 @@ function renderThumbs() {
 const NAV_PAGES = [
   { id: 'auth',       label: 'Auth / Login'  },
   { id: 'onboarding', label: 'Onboarding'    },
-  { id: 'home',       label: 'Home'          },
-  { id: 'wall',       label: 'Album Wall'    },
+  { id: 'home',       label: 'Reviews Feed'  },
+  { id: 'wall',       label: 'Home (Trending)' },
   { id: 'search',     label: 'Search',        flow: true },
   { id: 'album',      label: 'Album Page',    flow: true },
   { id: 'artist',     label: 'Artist Page',   flow: true },
@@ -9670,7 +9670,7 @@ function sdPostBump() {
   const h = document.documentElement;
   h.style.setProperty('--sd-posts', String(window._sdPosts));
   h.classList.add('sd-has-posts');
-  document.querySelectorAll('.v3-nav-item[title="Home"]').forEach(b => {
+  document.querySelectorAll('.v3-nav-item[title="Reviews"]').forEach(b => {
     b.classList.remove('sd-post-pop'); void b.offsetWidth; b.classList.add('sd-post-pop');
   });
 }
@@ -11538,7 +11538,7 @@ function ensureSearchOverlay() {
         </button>
         <div class="sds-inputwrap">
           <svg class="sds-input-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-          <input class="sds-input" type="text" placeholder="Artists, albums, songs" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+          <input class="sds-input" type="text" placeholder="Search artist, album, song" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
           <button class="sds-clear" aria-label="Clear search">✕</button>
         </div>
       </div>
@@ -11606,7 +11606,7 @@ window.openSearch = function (triggerEl, mode, restoring) {
   }
   ov._mode = mode;
   ov.classList.toggle('sds-overlay--review', mode === 'review');
-  ov.querySelector('.sds-input').placeholder = mode === 'review' ? 'Album, artist or song' : 'Artists, albums, songs';
+  ov.querySelector('.sds-input').placeholder = mode === 'review' ? 'Rate an album or comment on a song' : 'Search artist, album, song';
   host.querySelectorAll('.v3-nav-item--add').forEach(b => b.classList.toggle('is-on', mode === 'review'));
   host.classList.add('is-searching');       // lifts the bottom nav over the overlay (app.css)
   // `host` IS the screen, and querySelector skips the element itself — check both.
@@ -13194,7 +13194,7 @@ window.obBack = function () {
   obMixArrive();
 };
 function obScrollTop() { document.querySelectorAll('.s-onboarding .ob-stage').forEach(s => s.scrollTop = 0); }
-window.obFinish = function () { sdHomeIntro(() => navigate('home')); };   // 0.14b: the logo draws first (sdHomeIntro, end of app.js)
+window.obFinish = function () { sdLandHome(); };   // 0.14b: the logo draws first (sdHomeIntro, end of app.js)
 
 // ══════════════════════════════════════════════════════════════
 //  PROFILE — "Funky" theme 01 (5 favourite albums · social · info)
@@ -13866,7 +13866,7 @@ function personaProfile(p) {
 }
 /* YOUR PROFILE EDITS, KEPT (12-15). In memory they died on every reload — and the
    home-screen app reloads on each update — so a saved theme or album "didn't
-   take". Saved per persona in localStorage (sddev:-namespaced by the shim). */
+   take". Saved per persona in localStorage (sdbeta:-namespaced by the shim). */
 const PROF_MINE_KEY = 'sd-profile-mine-v1';
 const PROF_MINE_FIELDS = ['name', 'handle', 'bio', 'location', 'tags', 'skin', 'pic', 'favs', 'favSongs', 'favSongsOwn', 'favArtists', 'favArtistsOwn', 'pins'];
 function profMineAll() { try { return JSON.parse(localStorage.getItem(PROF_MINE_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -16145,7 +16145,7 @@ window.sdSetViewMode = function (mode) {
    automatic card over onboarding step 1 are gone. Skip → home. */
 window.sdSkipOnboarding = function () {
   document.querySelectorAll('.sd-obskip').forEach(o => o.remove());
-  if (typeof navigate === 'function') sdHomeIntro(() => navigate('home'));   // 0.14b: skipping gets the intro too
+  if (typeof navigate === 'function') sdLandHome();   // 0.14b: skipping gets the intro too
 };
 /* LOG IN AS GUEST (0.20, Eric 2026-10-23): the login page's guest button,
    then this card — "just the skip onboarding text and button, just asking do
@@ -16214,15 +16214,20 @@ document.addEventListener('click', e => {
    onboarding on screen → straight to go(). And a 3.2s timer finishes it
    regardless — anime runs on rAF, which never fires in a background tab. */
 const SD_INTRO_BELT = 'M478.336 963.436L482.065 963.441C482.065 963.441 912.289 963.507 982.013 963.507C1051.74 963.507 1126.74 888.278 1088.6 776.094C1050.46 663.91 951.832 354.175 951.832 354.175C889.26 159.306 702.337 0.749782 480.668 0.749763C215.616 0.749801 0.750065 216.256 0.74992 482.097C0.749897 747.157 214.356 962.176 478.336 963.436Z';
+/* THE NEW LOGO (csharp-beta, Eric 12-26; his 12-23 file, the website's
+   spindeck-mark-v2.svg): one solid shape, the record and the small wheel cut
+   out of it, a dot in the middle. Drawn here as outlines, then it fills in.
+   SD_INTRO_BELT above is the OLD mark, kept because the Player's deck runs on it. */
+const SD_MARK_OUT = 'M110.5 221A110.5 110.5 0 1 1 221 110.5V198.5A22.5 22.5 0 0 1 198.5 221Z';
+const SD_MARK = SD_MARK_OUT + 'M16.9 110.5a93.6 93.6 0 1 0 187.2 0a93.6 93.6 0 1 0 -187.2 0ZM179.27 194.67a15.4 15.4 0 1 0 30.8 0a15.4 15.4 0 1 0 -30.8 0ZM96.7 110.5a13.8 13.8 0 1 0 27.6 0a13.8 13.8 0 1 0 -27.6 0Z';   // even-odd
 function sdIntroHtml() {
   return `
-    <svg class="sd-intro-logo" viewBox="-20 -20 1140 1005" aria-hidden="true">
-      <path class="sd-intro-draw sd-intro-belt" d="${SD_INTRO_BELT}"/>
-      <circle class="sd-intro-draw sd-intro-cd" cx="480.68" cy="479.79" r="409.75" transform="rotate(-90 480.68 479.79)"/>
-      <!-- The base logo, four parts (Eric, 2026-10-13): belt, record, the
-           record's centre circle, motor. No bolt holes in the motor. -->
-      <circle class="sd-intro-draw sd-intro-small" cx="480.68" cy="479.79" r="41.85" transform="rotate(-90 480.68 479.79)"/>
-      <circle class="sd-intro-draw sd-intro-small" cx="969.17" cy="833.22" r="79.7" transform="rotate(-90 969.17 833.22)"/>
+    <svg class="sd-intro-logo" viewBox="-4 -4 229 229" aria-hidden="true">
+      <path class="sd-intro-fill" fill-rule="evenodd" d="${SD_MARK}"/>
+      <path class="sd-intro-draw sd-intro-belt" d="${SD_MARK_OUT}"/>
+      <circle class="sd-intro-draw sd-intro-cd" cx="110.5" cy="110.5" r="93.6" transform="rotate(-90 110.5 110.5)"/>
+      <circle class="sd-intro-draw sd-intro-small" cx="110.5" cy="110.5" r="13.8" transform="rotate(-90 110.5 110.5)"/>
+      <circle class="sd-intro-draw sd-intro-small" cx="194.67" cy="194.67" r="15.4" transform="rotate(-90 194.67 194.67)"/>
     </svg>
     <div class="sd-intro-word" role="img" aria-label="Spindeck"></div>`;
 }
@@ -16232,11 +16237,12 @@ function sdIntroHtml() {
 function sdAuthLogoHtml() {
   const p = 'class="auth-belt-p" pathLength="1"';
   return `
-    <svg class="auth-belt" viewBox="-20 -20 1140 1005" aria-hidden="true">
-      <path ${p} style="--d:0s" d="${SD_INTRO_BELT}"/>
-      <circle ${p} style="--d:.35s" cx="480.68" cy="479.79" r="409.75" transform="rotate(-90 480.68 479.79)"/>
-      <circle ${p} style="--d:.7s" cx="480.68" cy="479.79" r="41.85" transform="rotate(-90 480.68 479.79)"/>
-      <circle ${p} style="--d:.8s" cx="969.17" cy="833.22" r="79.7" transform="rotate(-90 969.17 833.22)"/>
+    <svg class="auth-belt" viewBox="-4 -4 229 229" aria-hidden="true">
+      <path class="auth-belt-f" fill-rule="evenodd" d="${SD_MARK}"/>
+      <path ${p} style="--d:0s" d="${SD_MARK_OUT}"/>
+      <circle ${p} style="--d:.35s" cx="110.5" cy="110.5" r="93.6" transform="rotate(-90 110.5 110.5)"/>
+      <circle ${p} style="--d:.7s" cx="110.5" cy="110.5" r="13.8" transform="rotate(-90 110.5 110.5)"/>
+      <circle ${p} style="--d:.8s" cx="194.67" cy="194.67" r="15.4" transform="rotate(-90 194.67 194.67)"/>
     </svg>`;
 }
 
@@ -16366,6 +16372,50 @@ function sdIntroFly(cover) {
     fly.remove();
   };
 }
+/* csharp-beta (Eric, 2026-12-26): the app lands on TRENDING, not the review
+   feed. sdDoomUnlock runs inside the tap: Swipe opens ~3s later, after the
+   intro, and iOS only lets a preview start if the tap unlocked the audio. */
+window.sdLandHome = function () {
+  if (typeof window.sdDoomUnlock === 'function') window.sdDoomUnlock();
+  /* SPINDECK → POPULAR (Eric 12-26): the first open says "Spindeck" where the
+     feed's name goes, then its letters flip over (hello, doomscroll.js). */
+  const go = () => { window.SD_HELLO = !sdReducedMotion(); navigate('wall'); };
+  go.hello = true;
+  sdHomeIntro(go);
+};
+// The intro's wordmark glides to that title and gives way to its letters. It waits for Swipe to be up.
+function sdIntroHello(cover) {
+  const word = cover.querySelector('.sd-intro-word');
+  if (!word) return null;
+  const from = word.getBoundingClientRect(), cr = cover.getBoundingClientRect();
+  const fly = document.createElement('div');
+  fly.className = 'sd-intro-fly';
+  fly.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;` +
+    `background-color:${getComputedStyle(word).backgroundColor}`;
+  document.body.appendChild(fly);
+  word.style.visibility = 'hidden';
+  const t0 = Date.now();
+  (function seek() {
+    const h = [...document.querySelectorAll('.ds-hello')].find(el => {
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return r.width && x > cr.left && x < cr.right && y > cr.top && y < cr.bottom;
+    });
+    if (!h) {
+      if (Date.now() - t0 < 500) { setTimeout(seek, 30); return; }
+      fly.remove(); return;
+    }
+    // Swipe is still easing up its last 16px: measure where the title will rest.
+    const root = h.closest('.ds-root'), R = root.getBoundingClientRect(), H = root.parentElement.getBoundingClientRect(), r = h.getBoundingClientRect();
+    const x = r.left - R.left + H.left, y = r.top + r.height / 2 - R.top + H.top, s = r.width / from.width;
+    const to = `translate(${x - from.left}px, ${y - from.height * s / 2 - from.top}px) scale(${s})`;
+    fly.animate([{ transform: 'none' }, { transform: to, backgroundColor: '#fff' }],
+      { duration: SD_INTRO_FLY_MS, easing: 'cubic-bezier(.65,0,.25,1)', fill: 'forwards' });
+    fly.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, delay: SD_INTRO_FLY_MS - 120, fill: 'both' });
+    setTimeout(() => h.classList.remove('is-wait'), SD_INTRO_FLY_MS - 120);
+    setTimeout(() => fly.remove(), SD_INTRO_FLY_MS + 100);
+  })();
+  return null;                                   // cleans up after itself
+}
 window.sdHomeIntro = function (go) {
   const reduce = sdReducedMotion();
   const hosts = [...document.querySelectorAll('.s-onboarding, .s-auth')].filter(e => e.getBoundingClientRect().width);   // .s-auth: the guest skip (2026-10-23)
@@ -16392,7 +16442,7 @@ window.sdHomeIntro = function (go) {
     done = true;
     go();
     // Home is in behind the covers now — the wordmark flies up into its header.
-    const flights = covers.map(sdIntroFly).filter(Boolean);
+    const flights = covers.map(go.hello ? sdIntroHello : sdIntroFly).filter(Boolean);
     covers.forEach(c => c.classList.add('is-out'));
     setTimeout(() => { covers.forEach(c => c.remove()); window._sdIntro = false; }, 380);
     setTimeout(() => flights.forEach(f => f()), SD_INTRO_FLY_MS + 40);
@@ -16405,6 +16455,8 @@ window.sdHomeIntro = function (go) {
     .add({ targets: all('.sd-intro-cd'), strokeDashoffset: [anime.setDashoffset, 0], duration: 625 }, '-=505')
     .add({ targets: all('.sd-intro-small'), strokeDashoffset: [anime.setDashoffset, 0], duration: 385, delay: anime.stagger(95) }, '-=360')
     .add({ targets: all('.sd-intro-word'), opacity: [0, 1], translateY: [8, 0], duration: 410, easing: 'easeOutCubic' }, '-=455')
+    .add({ targets: all('.sd-intro-fill'), opacity: [0, 1], duration: 260, easing: 'linear' }, '-=160')   // the outlines become the solid mark
+    .add({ targets: all('.sd-intro-draw'), opacity: [1, 0], duration: 260, easing: 'linear' }, '-=260')
     .add({ targets: covers, duration: 275 });
   tl.finished.then(finish);
 };
@@ -16942,7 +16994,7 @@ function sdNavBubble(nav) {
      sits on the + and `.is-quick` turns the + into three bouncing dots. */
   const quick = !!window.SD_QUICK;
   nav.classList.toggle('is-quick', quick);
-  const TAB_TITLE = { home: 'Home', search: 'Search', wall: 'Trending', profile: 'Profile' };
+  const TAB_TITLE = { home: 'Reviews', search: 'Search', wall: 'Home', profile: 'Profile' }   /* csharp-beta: Trending is Home */;
   const own = TAB_TITLE[window.SD_TAB] && row.querySelector(`.v3-nav-item[title="${TAB_TITLE[window.SD_TAB]}"]`);
   const item = (quick && row.querySelector('.v3-nav-item--add')) || own || row.querySelector('.v3-nav-item.active');
   if (!item) { bub.classList.remove('is-on'); return; }

@@ -512,11 +512,8 @@ function homeShellHtml(light, coversUp, cls) {
               <button class="v3-hdr-back" type="button" title="Back" aria-label="Back" onclick="event.stopPropagation(); sdHeaderBack(this)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
               </button>
-              <!-- PATCH NOTES (csharpdeveloper, Eric 12-01): the bell is gone — every
-                   notification arrives in Messages now (dms.js) — and this corner opens
-                   the patch notes (sdPatchOpen, patchnotes.js). It keeps .v3-bubble--notif
-                   so the back caret still takes its place on pages with a way back. -->
-              <button class="v3-bubble v3-bubble--notif v3-bubble--notes" title="Patch notes" aria-label="Patch notes" onclick="event.stopPropagation(); sdPatchOpen(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></button>
+              <!-- No patch notes here (csharp-beta, Eric 12-26): they are in
+                   Settings, About. The caret still shows on album / artist pages. -->
             </div>
             <div class="v3-header-brand">
               <div class="v3-header-logo" role="img" aria-label="Spindeck"></div>
@@ -530,13 +527,13 @@ function homeShellHtml(light, coversUp, cls) {
             <div class="v3-header-right">
               <!-- Settings. csharpuser (2026-09-23): the Search bubble that sat
                    outside it is gone — Search lives in the bottom nav now. -->
-              <button class="v3-bubble v3-bubble--settings" title="Settings" aria-label="Settings" onclick="sdOpenFromHeader('settings')">
+              <button class="v3-bubble v3-bubble--settings v3-bubble--bare" title="Settings" aria-label="Settings" onclick="sdOpenFromHeader('settings')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               </button>
               <!-- MESSAGES (csharpdeveloper, Eric 2026-11-30): the feedback bubble's
                    place now holds the DM inbox (paper plane, sdDmOpen in dms.js;
                    red count = unread chats). sdFeedbackOpen is kept, unused. -->
-              <button class="v3-bubble v3-bubble--dm" title="Messages" aria-label="Messages" onclick="event.stopPropagation(); sdDmOpen(this)">
+              <button class="v3-bubble v3-bubble--dm v3-bubble--bare" title="Messages" aria-label="Messages" onclick="event.stopPropagation(); sdDmOpen(this)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3 10.2 13.8"/><path d="M21.5 3 14.8 21l-4.6-7.2L3 9.3z"/></svg>
               </button>
             </div>
@@ -937,11 +934,6 @@ function appHeader(subtitle) {
               <button class="v3-hdr-back" type="button" title="Back" aria-label="Back" onclick="event.stopPropagation(); sdHeaderBack(this)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
               </button>
-              <!-- PATCH NOTES (csharpdeveloper, Eric 12-01): the bell is gone — every
-                   notification arrives in Messages now (dms.js) — and this corner opens
-                   the patch notes (sdPatchOpen, patchnotes.js). It keeps .v3-bubble--notif
-                   so the back caret still takes its place on pages with a way back. -->
-              <button class="v3-bubble v3-bubble--notif v3-bubble--notes" title="Patch notes" aria-label="Patch notes" onclick="event.stopPropagation(); sdPatchOpen(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></button>
             </div>
             <div class="v3-header-brand">
               <div class="v3-header-logo" role="img" aria-label="Spindeck"></div>
@@ -953,13 +945,13 @@ function appHeader(subtitle) {
               <div class="v3-header-handle"></div>
             </div>
             <div class="v3-header-right">
-              <button class="v3-bubble v3-bubble--settings" title="Settings" aria-label="Settings" onclick="sdOpenFromHeader('settings')">
+              <button class="v3-bubble v3-bubble--settings v3-bubble--bare" title="Settings" aria-label="Settings" onclick="sdOpenFromHeader('settings')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               </button>
               <!-- MESSAGES (csharpdeveloper, Eric 2026-11-30): the feedback bubble's
                    place now holds the DM inbox (paper plane, sdDmOpen in dms.js;
                    red count = unread chats). sdFeedbackOpen is kept, unused. -->
-              <button class="v3-bubble v3-bubble--dm" title="Messages" aria-label="Messages" onclick="event.stopPropagation(); sdDmOpen(this)">
+              <button class="v3-bubble v3-bubble--dm v3-bubble--bare" title="Messages" aria-label="Messages" onclick="event.stopPropagation(); sdDmOpen(this)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3 10.2 13.8"/><path d="M21.5 3 14.8 21l-4.6-7.2L3 9.3z"/></svg>
               </button>
             </div>
@@ -2540,7 +2532,7 @@ function profileHtml(light) {
         ${appHeader()}
         <div class="v3-body">
           <div class="prof2-scroll">
-            ${window.PROFILE_GUEST ? `<button class="plp-back-pill" onclick="goBack('home')" title="Back"></button>` : ''}
+            ${window.PROFILE_GUEST ? `<button class="plp-back-pill" onclick="goBack('wall')" title="Back"></button>` : ''}
 
             ${profHeadHtml(P)}
 
@@ -3755,7 +3747,7 @@ function notificationsHtml(light) {
   const row = it => {
     // System rows have no person, so the album cover stands in for the avatar.
     const face = isSys(it)
-      ? `style="background-image:url('${albOf(it.album).image || 'images/spindeck-icon.png'}')"`
+      ? `style="background-image:url('${albOf(it.album).image || 'images/spindeck-app-v2.png'}')"`
       : `style="background-image:url('${pics[it.user] || ''}')"`;
     return `
               <div class="ntf-row${it.unread ? ' ntf-row--new' : ''}" data-tab="${it.tab}" onclick="${go(it)}">
@@ -3792,7 +3784,7 @@ function notificationsHtml(light) {
         <div class="v3-body">
           <div class="ntf-scroll">
             <div class="ntf-top">
-              <button class="plp-back-pill" onclick="goBack('home')" title="Back">
+              <button class="plp-back-pill" onclick="goBack('wall')" title="Back">
                 <span class="v3-ring plp-ring"><span class="v3-ring-spin">${'<i class="v3-ring-dot"></i>'.repeat(6)}</span></span>
               </button>
               <div class="ntf-top-r">
@@ -3934,6 +3926,7 @@ function settingsHtml(light) {
 
             ${section('About', [
               setRow('Version', 'Spindeck 0.20 (prototype)', ''),
+              setRow('Patch notes', null, chev, 'event.stopPropagation(); sdPatchOpen(this)'),   // was the header's top-left bubble
               setRow('Terms of service', null, chev, 'void 0'),
               setRow('Privacy policy', null, chev, 'void 0'),
             ].join('')) }
@@ -4302,14 +4295,18 @@ function bottomNav(active = 'home') {
             <button class="v3-nav-top" type="button" onclick="sdBackToTop(this, event)">back 2 top</button>
             <div class="v3-nav-items">
               <span class="v3-nav-bubble" aria-hidden="true"></span>
-              <button class="v3-nav-item${on('home')}" onclick="sdNavTab('home')" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg></button>
+              <!-- csharp-beta (Eric, 2026-12-26): TRENDING IS HOME. The logo (SD_MARK,
+                   app.js; typed out here, this file loads first) opens
+                   'wall' (Trending / Swipe); the review feed ('home', id unchanged)
+                   sits in Trending's old slot under a quill. -->
+              <button class="v3-nav-item${on('wall')}" onclick="sdNavTab('wall')" title="Home"><svg viewBox="-12 -12 245 245" fill="currentColor" stroke="currentColor" stroke-width="4"><path fill-rule="evenodd" d="M110.5 221A110.5 110.5 0 1 1 221 110.5V198.5A22.5 22.5 0 0 1 198.5 221ZM16.9 110.5a93.6 93.6 0 1 0 187.2 0a93.6 93.6 0 1 0 -187.2 0ZM179.27 194.67a15.4 15.4 0 1 0 30.8 0a15.4 15.4 0 1 0 -30.8 0ZM96.7 110.5a13.8 13.8 0 1 0 27.6 0a13.8 13.8 0 1 0 -27.6 0Z"/></svg></button>
               <button class="v3-nav-item" onclick="event.stopPropagation(); openSearch(this)" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
               <!-- 0.11 (Eric, 2026-09-28): the + in the MIDDLE writes a review. It opens
                    the search in review mode (albums only; an artist or a song
                    brings up the album) and the pick opens the log sheet. No
                    backticks in here: template literal. -->
               <button class="v3-nav-item v3-nav-item--add" onclick="openReviewSearch(this, event)" title="Write a review" aria-label="Write a review"><span class="v3-nav-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="v3-nav-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></button>
-              <button class="v3-nav-item${on('wall')}" onclick="sdNavTab('wall')" title="Trending"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><!-- csharpdeveloper (Eric, 2026-11-09): a double music note in place of the grid --><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+              <button class="v3-nav-item${on('home')}" onclick="sdNavTab('home')" title="Reviews"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/></svg></button>
               <button class="v3-nav-item${on('profile')}" onclick="sdNavTab('profile')" title="Profile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
             </div>
             <!-- The CD console. WARNING: it lives INSIDE the nav, not beside it.
