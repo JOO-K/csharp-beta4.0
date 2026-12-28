@@ -789,6 +789,7 @@
      songs land depends on the screen. Rects are divided by the frame's scale
      (the desktop viewer shrinks the phone) before becoming a CSS offset. */
   function alignRail(card) {
+    if (card.classList.contains('is-far')) { card._stale = true; return; }   // put away: measured when it comes back (nearObs)
     if (+card.dataset.i === DS.active) requestAnimationFrame(placeFixCd);
     const scale0 = card.getBoundingClientRect().height / (card.offsetHeight || 1) || 1;
     /* Like · Listened · Later are centred on the CD (round 25), so both rails
@@ -915,6 +916,7 @@
     if (!card || card._prep) return;
     card._prep = true;
     if (DS.prepObs) DS.prepObs.unobserve(card);
+    card.classList.remove('is-far');
     tint(card, DS.list[+card.dataset.i]);
     fitTitle(card);
     alignRail(card);
@@ -959,6 +961,7 @@
     if (!DS.root || j < DS.active) return;
     const c = cardAt(j);
     if (!c) return;
+    if (c.offsetTop < DS.scroller.scrollTop - 1) return;   // on a promo DS.active is -2, so the line above let cards ABOVE it go and the page jumped (12-26)
     if (DS.obs) DS.obs.unobserve(c);
     const wasActive = j === DS.active;
     c.remove();
@@ -987,9 +990,9 @@
        (prepAround, from build). */
     const frag = document.createDocumentFragment();
     const cards = [...tmp.children];
-    cards.forEach(card => frag.appendChild(card));
+    cards.forEach(card => { if (DS.nearObs) card.classList.add('is-far'); frag.appendChild(card); });
     DS.scroller.appendChild(frag);
-    cards.forEach(card => { DS.obs.observe(card); if (DS.prepObs) DS.prepObs.observe(card); else prep(card); });
+    cards.forEach(card => { DS.obs.observe(card); if (DS.nearObs) DS.nearObs.observe(card); if (DS.prepObs) DS.prepObs.observe(card); else prep(card); });
     DS.shown = to;
     sprinkle();
     if (DS.active >= 0) cullBgs(DS.scroller, '.ds-bg', DS.active);
@@ -1295,7 +1298,14 @@
     DS.track = -1;
     const r = DS.landing;
     if (r && r.i === i) { DS.landing = null; playTrack(i, r.n, r.t, r.id); }
-    else playTrack(i);
+    else {
+      /* swiping fast: the old song stops at once, the new one is only looked up and painted
+         when you stay on a card (12-26). A single swipe starts straight away, as before. */
+      const now = performance.now(), quick = now - (DS.lastSwipe || 0) < 700;
+      DS.lastSwipe = now; clearTimeout(DS.settleT);
+      if (quick) { DS.gen++; if (DS.audio) DS.audio.pause(); DS.settleT = setTimeout(() => { if (DS.root && DS.active === i && DS.track === -1) playTrack(i); }, 450); }
+      else playTrack(i);
+    }
     // Top up the feed — a beat later unless you are already on the last card, so
     // landing (a fresh open, Back's resume) is not paying for the cards after it (11-18).
     if (i >= DS.shown - 3) {
@@ -1305,7 +1315,8 @@
     }
     // the screen behind takes this album's colours too, like the deck does
     const a = DS.list[i], host = DS.root && DS.root.parentElement;
-    if (a && host && typeof applyAlbumColorsUrl === 'function') applyAlbumColorsUrl(host, a.image);
+    clearTimeout(DS.tintT);   // it restyles the whole screen: once, when you stop (12-26)
+    if (a && host && typeof applyAlbumColorsUrl === 'function') DS.tintT = setTimeout(() => { if (DS.root && DS.active === i) applyAlbumColorsUrl(host, a.image); }, first ? 0 : 500);
   }
 
   /* When a preview ends, the next song in the list's current order plays
@@ -1401,6 +1412,7 @@
     const root = DS.root, sc = DS.scroller;
     const veil = root && root.querySelector('.ds-veil'), fx = root && root.querySelector('.ds-fixcd');
     if (!veil || !fx || !sc) return;
+    if (!sc.querySelector('.ds-promo')) { if (VG || !veil.hidden) veilReset(veil); return; }   // no promos: nothing to measure on every scroll frame
     const H = sc.clientHeight || 1, st = sc.scrollTop;
     let pr = null, d = 2;
     sc.querySelectorAll('.ds-promo').forEach(p => { const dd = (p.offsetTop - st) / H; if (Math.abs(dd) < Math.abs(d)) { d = dd; pr = p; } });
@@ -1587,6 +1599,18 @@
     DS.obs = new IntersectionObserver(entries => {
       entries.forEach(en => { if (!en.isIntersecting) return; if (en.target.classList.contains('ds-promo')) promoOn(en.target); else setActive(+en.target.dataset.i); });
     }, { root: DS.scroller, threshold: 0.6 });
+    /* PUT AWAY WHAT YOU'VE PASSED (csharp-beta 12-26, Eric: "when i … swipe like 10 times
+       in a row quickly it starts slowing down massively"). Cards are never removed, and
+       every swipe restyled all of them (27 pages = 7,000 elements, 19 → 4 fps on a slowed
+       browser). A card more than 1.6 screens away is .is-far: its insides are display:none
+       (kept, not rebuilt), its height stays, so nothing jumps. */
+    if (DS.nearObs) DS.nearObs.disconnect();
+    DS.nearObs = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        const c = en.target; c.classList.toggle('is-far', !en.isIntersecting);
+        if (en.isIntersecting && c._stale) { c._stale = false; if (c._prep) { fitTitle(c); alignRail(c); } }
+      });
+    }, { root: DS.scroller, rootMargin: '160% 0px' });
     if (DS.prepObs) DS.prepObs.disconnect();
     DS.prepObs = new IntersectionObserver(entries => {
       entries.forEach(en => { if (en.isIntersecting) prep(en.target); });
@@ -1612,6 +1636,7 @@
     DS.gen++;
     cancelAnimationFrame(DS.raf);
     if (DS.audio) { DS.audio.pause(); DS.audio.removeAttribute('src'); }
+    if (DS.nearObs) { DS.nearObs.disconnect(); DS.nearObs = null; }
     if (DS.obs) { DS.obs.disconnect(); DS.obs = null; }
     if (window.SDPromo) SDPromo.blur();
     if (window.SDRain) SDRain.unmount();
@@ -1844,7 +1869,7 @@
   }
   function openPick() {
     const p = pickEl(); if (!p || !window.SDPicks) return;
-    PK.tab = picked().tab || 'Popular'; PK.w = picked().w; PK.find = false;
+    PK.tab = picked().tab || 'Popular'; PK.w = picked().w; PK.find = PK.mk = false;
     p.innerHTML = `
       <div class="pk-in">
         <div class="tf-tabs">${SDPicks.tabs.map(t => `<button type="button" class="tf-tab" data-tab="${t}">${t}</button>`).join('')}</div>
@@ -1855,6 +1880,7 @@
           <button type="button" class="pk-opt" data-side>${ICO.chevL}Icons${ICO.chevR}</button>
           ${window.SDRain ? SDRain.html() : ''}
           <button type="button" class="pk-opt" data-promos>Artist promos</button>
+          ${window.SDPromo ? '<button type="button" class="pk-opt" data-mk>Marketing</button>' : ''}
         </div>
       </div>`;
     if (window.SDRain) SDRain.wire(p);
@@ -1975,15 +2001,17 @@
   };
   const NONE = { 'Friends': 'Nothing from your friends yet.', 'Listen later': 'Nothing saved yet. Tap Later on an album and it lands here.' };
   function dealPick() {
-    const p = pickEl(), at = picked(), words = PK.find ? [] : PK.tab === 'Popular' ? POP_WORDS : SDPicks.words(PK.tab), subs = PK.w && !PK.find ? SDPicks.subs(PK.tab, PK.w) : [], dealt = at.tab === PK.tab && at.w === PK.w;
+    const p = pickEl(), at = picked(), words = PK.find || PK.mk ? [] : PK.tab === 'Popular' ? POP_WORDS : SDPicks.words(PK.tab), subs = PK.w && !PK.find && !PK.mk ? SDPicks.subs(PK.tab, PK.w) : [], dealt = at.tab === PK.tab && at.w === PK.w;
     const put = (f, sel, l, html) => { if (l.length) p.querySelector(sel).innerHTML = html(); p.querySelector(`[data-f="${f}"]`).classList.toggle('is-open', !!l.length); };
     put('words', '.tf-words', words, () => pkBtns(words, 'w'));
+    if (PK.mk) put('words', '.tf-words', Object.keys(SDPromo.names), () => Object.entries(SDPromo.names).map(([id, n]) => `<button type="button" data-try="${id}">${esc(n)}</button>`).join(''));
     put('subs', '.tf-subs', subs, () => '<button type="button" data-s="">All</button>' + pkBtns(subs, 's'));
     const press = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
-    p.querySelectorAll('[data-tab]').forEach(b => press(b, !PK.find && b.dataset.tab === PK.tab));
+    p.querySelectorAll('[data-tab]').forEach(b => press(b, !PK.find && !PK.mk && b.dataset.tab === PK.tab));
     const fb = DS.root.querySelector('.ds-findbtn'); if (fb) press(fb, PK.find);
     p.querySelector('[data-side]').setAttribute('aria-label', `Move the icons to the ${DS.side === 'left' ? 'right' : 'left'}`);
     press(p.querySelector('[data-promos]'), !!DS.promos);
+    const mk = p.querySelector('[data-mk]'); if (mk) press(mk, !!PK.mk);
     p.querySelectorAll('[data-w]').forEach(b => press(b, b.dataset.w === PK.w));
     p.querySelectorAll('[data-s]').forEach(b => press(b, dealt && b.dataset.s === at.sub));
     p.classList.toggle('is-pop', PK.tab === 'Popular');
@@ -2009,16 +2037,36 @@
     };
     if (up) go(); else { sideGhost.due = true; sideT = setTimeout(go, 220); }
   }
+  /* MARKETING (Eric 12-26: "a marketing button … near marketing promos so i can choose
+     marketing promos and try them"): lists every promo by artist. The one you tap is put
+     right after the page you're on and swiped to, whether Artist promos is on or not. */
+  function tryPromo(id) {
+    const sc = DS.scroller, root = DS.root, on = sc.querySelector('.ds-promo.pm-focus');
+    closePick();
+    if (on && on.dataset.promo === id) return;
+    const at = on || cardAt(DS.active) || sc.lastElementChild;
+    let pr = at && at.nextElementSibling;
+    if (!pr || pr.dataset.promo !== id) {
+      const t = document.createElement('div'); t.innerHTML = SDPromo.html(id);
+      pr = t.firstElementChild;
+      if (at) at.after(pr); else sc.appendChild(pr);
+      if (DS.obs) DS.obs.observe(pr);
+      SDPromo.observe(pr, sc);
+    }
+    setTimeout(() => { if (DS.root === root && pr.isConnected) sc.scrollTo({ top: pr.offsetTop, behavior: 'smooth' }); }, 320);   // once the page is back in view
+  }
   function pickClick(e) {
     e.stopPropagation();
     const t = e.target, tab = t.closest('[data-tab]'), w = t.closest('[data-w]'), s = t.closest('[data-s]'), at = picked();
     if (t.closest('[data-side]')) { sideGhost(); return; }
     if (t.closest('[data-promos]')) { window.sdDoomPromos(!DS.promos); dealPick(); return; }
+    if (t.closest('[data-mk]')) { haptic(); PK.mk = !PK.mk; dealPick(); pickEl().scrollTop = 0; return; }
+    if (t.closest('[data-try]')) { haptic(); tryPromo(t.closest('[data-try]').dataset.try); return; }
     if (!tab && !w && !s) return;
     haptic();
-    if (tab && tab.dataset.tab === 'Popular' && PK.tab === 'Popular' && !PK.find) { closePick(DS.mode !== 'foryou'); window.sdDoomForYou(); }
+    if (tab && tab.dataset.tab === 'Popular' && PK.tab === 'Popular' && !PK.find && !PK.mk) { closePick(DS.mode !== 'foryou'); window.sdDoomForYou(); }
     else if (tab) {
-      PK.tab = tab.dataset.tab; PK.w = at.tab === PK.tab ? at.w : ''; PK.find = false;
+      PK.tab = tab.dataset.tab; PK.w = at.tab === PK.tab ? at.w : ''; PK.find = PK.mk = false;
       dealPick();
     } else if (w && PK.tab === 'Popular') {
       const n = w.dataset.w;
@@ -2044,7 +2092,7 @@
     if (pickOpen() && PK.find) { closePick(); return; }
     if (!pickOpen()) openPick();
     if (!pickOpen()) return;
-    PK.find = true; dealPick();
+    PK.find = true; PK.mk = false; dealPick();
     const i = pickEl().querySelector('.pk-search input'); i.value = ''; i.focus();
   };
   window.sdDoomGenreClose = () => closePick();

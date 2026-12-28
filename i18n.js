@@ -294,8 +294,11 @@
   const PRET = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/woff2/PretendardVariable.woff2';
   const HANGUL = 'U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7A3, U+D7B0-D7FF, U+3000-303F, U+FF01-FF60';
   const st = document.createElement('style');
-  st.textContent = ['DM Sans', 'SUSE Mono', 'Pretendard'].map(f =>
-    `@font-face{font-family:'${f}';src:url('${PRET}') format('woff2-variations'),url('${PRET}') format('woff2');font-weight:45 920;font-display:swap;unicode-range:${HANGUL};}`).join('')
+  /* one rule PER WEIGHT (12-26): with a single 45-920 range Chrome picked this Hangul-only face for
+     bold DM Sans (700 / 800), found no Latin letters in it and fell back to the system font */
+  const WTS = { 'DM Sans': [400, 500, 600, 700, 800], 'SUSE Mono': [400, 500], Pretendard: ['45 920'] };
+  st.textContent = Object.keys(WTS).map(f => WTS[f].map(w =>
+    `@font-face{font-family:'${f}';src:url('${PRET}') format('woff2-variations'),url('${PRET}') format('woff2');font-weight:${w};font-display:swap;unicode-range:${HANGUL};}`).join('')).join('')
     + /* Korean sets tight: the wide tracking on the small caps labels reads as gaps in Hangul */
     'html.sd-ko .v3-rev-community .v3-rev-sec-h, html.sd-ko [class*="-lbl"], html.sd-ko [class*="-hd"], html.sd-ko .wall2-cat, html.sd-ko .v3-song-head > * { letter-spacing: 0 !important; }';
   document.head.appendChild(st);

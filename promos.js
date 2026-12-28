@@ -1100,9 +1100,789 @@ void main(){
     },
   });
 
+  /* ══ THE MARÍAS · "AGUA LENTA" (MOCK) — the website's pond (csharp-beta, 12-26) ══
+     The website's WATER module (themes.js) by way of promos-old's phone fit: the warm
+     ring pond, the reeds with their reflections, Hydra's echoes (redone on the canvas, no Hydra), the rain
+     and the lightning. New for the thumb:
+     · STIR: a finger on the water leaves rings and pushes the lily pads, which drift home;
+     · STIRRING IS THE WEATHER (the desktop's scroll): `want` fills as the finger moves, so
+       it goes drops → rain → thunderstorm, and clears by itself once you leave it alone;
+     · the title pulls out of focus as the storm comes up.
+     The card stays pan-y: a swipe that STARTS up or down still moves to the next card.
+     Everything runs on time, not frames (`step`). Reduced motion: one still picture. */
+  const MARIAS = {
+    html: () => `<canvas class="mr-water" aria-hidden="true"></canvas><canvas class="mr-plants" aria-hidden="true"></canvas><canvas class="mr-rain" aria-hidden="true"></canvas>
+        <svg class="mr-defs" aria-hidden="true"><filter id="pmMrDuo" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 1 0"/>
+          <feComponentTransfer><feFuncR type="table" tableValues="0.07 0.71 0.93"/><feFuncG type="table" tableValues="0.04 0.30 0.85"/><feFuncB type="table" tableValues="0.05 0.35 0.82"/></feComponentTransfer>
+        </filter></svg>
+        <div class="mr-touch"></div>
+        <div class="mr-l">
+          <span class="mr-band">the marías</span>
+          <figure class="mr-still"><div class="mr-still-in"><img alt=""></div><i class="mr-grain"></i>
+            <figcaption><span>— no me dejes en el agua —</span><em>(don't leave me in the water)</em></figcaption></figure>
+          <h2 class="mr-title" aria-label="agua lenta">${'agua lenta'.split('').map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h2>
+          <div class="mr-sub">the new album · <b>05.22.27</b></div>
+          <div class="mr-row">${PRESAVE('mr-presave')}${MOCK}</div>
+        </div>
+        ${HINT}`,
+    face: null,   // the circle opens onto the dark; the pond comes up once it lands
+    mount(pr, m) {
+      artistPic('the marias').then(a => { const im = pr.querySelector('.mr-still img'); if (a && im && m.alive && !im.src) { im.onload = () => im.classList.add('ok'); im.src = a.picture_xl || a.picture_big; } });
+      const TILT = Math.sin(20 * Math.PI / 180);
+      const C = { sil: '#0d0609', rim: 'rgba(214,120,128,', cream: 'rgba(236,217,210,', pad: '#1b1015' };
+      let PX = 0, PY = 0, RX = 0, RY = 0, K = 1;
+      let cv = pr.querySelector('.mr-water'), cx = cv.getContext('2d', { alpha: false }), pcv = pr.querySelector('.mr-plants'), pcx = pcv.getContext('2d'), rcv = pr.querySelector('.mr-rain'), rcx = rcv.getContext('2d');
+      let W = 0, H = 0, CH = 0, WT = 0, dpr = Math.min(1.5, devicePixelRatio || 1), rings = [], drops = [], timer = 0, on = true, t0 = performance.now();
+      let wx = 0, RW = 0, streaks = [], spawnAcc = 0, flash = 0, flash2 = 0, bolt = null, nextBolt = performance.now() + 1500;
+      let plants = [], pads = [], step = 1, raining = true;   // step = frames' worth of time since the last one (1 at 60 Hz)
+      const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+      const rnd = s => rand('pond-' + s);
+      const dp = y => 0.3 + 0.7 * Math.max(0, Math.min(1, (y - WT) / (H - WT)));
+      const inPond = (x, y, m = 1) => ((x - PX) / (RX * m)) ** 2 + ((y - PY) / (RY * m)) ** 2 < 1;
+      const edge = th => [PX + RX * Math.cos(th), PY + RY * Math.sin(th)];
+      const clipPond = g => { g.beginPath(); g.ellipse(PX, PY, RX, RY, 0, 0, Math.PI * 2); g.clip(); };
+      const offc = (w, h) => { const c = document.createElement('canvas'); c.width = w * dpr; c.height = h * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
+      function makeBolt() {
+        const x0 = W * (0.1 + Math.random() * 0.8), yEnd = (CH - H) + WT;
+        const pts = [[x0, -10]]; let x = x0, y = -10;
+        while (y < yEnd) { y += 18 + Math.random() * 34; x += (Math.random() - 0.5) * 46; pts.push([x, Math.min(y, yEnd)]); }
+        const forks = [];
+        for (let i = 2; i < pts.length - 2; i += 3) if (Math.random() < 0.5) { const f = [pts[i]]; let fx = pts[i][0], fy = pts[i][1]; for (let k = 0; k < 4; k++) { fy += 16 + Math.random() * 22; fx += (Math.random() - 0.5) * 50; f.push([fx, fy]); } forks.push(f); }
+        return { pts, forks };
+      }
+      function layoutPlants() {
+        const r = rnd('plants'); plants = [];
+        // the far bank, along the ellipse's back half — only where it's on the card
+        for (let i = 0, tries = 0; i < 22 && tries < 400; tries++) {
+          const th = Math.PI * (1.02 + r() * 0.96), [x, y] = edge(th), d = dp(y);
+          if (x < -10 || x > W + 10) continue;
+          plants.push({ x: x + (r() - 0.5) * 30 * d * K, y: y + 2 + r() * 6 * d, d: d * (0.9 + r() * 0.25), kind: r() < 0.45 ? 'reed' : r() < 0.6 ? 'rush' : 'grass', seed: i, refl: true }); i++;
+        }
+        // the sides, nearer, where the shore runs off the card
+        for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
+          const x = sd < 0 ? W * (0.0 + r() * 0.1) : W * (0.9 + r() * 0.1), y = WT + (H - WT) * (0.4 + r() * 0.45);
+          plants.push({ x, y, d: dp(y) * 1.1, kind: r() < 0.5 ? 'reed' : 'rush', seed: 100 + i + (sd > 0 ? 50 : 0), refl: false });
+        }
+        // up close in the bottom corners: big, dark, overlapping
+        for (const [x0, sd] of [[W * 0.06, 1], [W * 0.94, -1]]) for (let i = 0; i < 4; i++)
+          plants.push({ x: x0 + sd * (r() - 0.3) * W * 0.12, y: H + 6, d: 1.9 + r() * 0.8, kind: i % 2 ? 'grass' : 'reed', seed: 200 + i + (sd > 0 ? 0 : 20), refl: false, near: true });
+        plants.sort((a, b) => a.d - b.d);
+        plants.forEach(p => { const q = rnd('pl' + p.seed); p.blades = []; const n = p.kind === 'grass' ? 12 : p.kind === 'rush' ? 9 : 7;
+          for (let k = 0; k < n; k++) p.blades.push({ dx: (q() - 0.5) * 22, h: (p.kind === 'grass' ? 22 : p.kind === 'rush' ? 40 : 58) * (0.55 + q() * 0.6), lean: (q() - 0.5) * (p.kind === 'grass' ? 0.9 : 0.45), ph: q() * 6, head: p.kind === 'reed' && q() < 0.35, lit: q() < 0.3 }); });
+      }
+      function drawPlant(g, p, t, wind, mirror) {
+        const s = p.d * 1.15 * K * (p.near ? 1.15 : 1.9), x = p.x, y = p.y, far = Math.max(0, Math.min(1, 1 - (p.d - 0.3) / 0.9));
+        const dark = p.near ? C.sil : `rgba(${Math.round(13 + far * 24)},${Math.round(6 + far * 12)},${Math.round(9 + far * 16)},${(0.95 - far * 0.25).toFixed(2)})`;
+        g.lineCap = 'round';
+        for (const b of p.blades) {
+          const h = b.h * s, sw = (Math.sin(t * 1.1 + b.ph) * 0.06 + Math.sin(t * 0.37 + p.seed) * 0.04) * (1 + wind * 1.5) + b.lean;
+          const bx = x + b.dx * s, ty = mirror ? y + h * 0.55 : y - h, tx = bx + sw * h, cy = mirror ? y + h * 0.33 : y - h * 0.6;
+          g.strokeStyle = dark; g.lineWidth = (p.kind === 'grass' ? 1.1 : 1.6) * Math.max(0.6, s);
+          g.beginPath(); g.moveTo(bx, y); g.quadraticCurveTo(bx + sw * h * 0.3, cy, tx, ty); g.stroke();
+          if (b.lit && !mirror) { g.strokeStyle = C.rim + (0.22 + 0.25 * (1 - far)).toFixed(2) + ')'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(bx + 1.2, y - h * 0.15); g.quadraticCurveTo(bx + sw * h * 0.3 + 1.2, cy, tx + 1, ty); g.stroke(); }
+          if (b.head && !mirror) { const hx = bx + sw * h * 0.82, hy = y - h * 0.85; g.strokeStyle = '#2a1418'; g.lineWidth = 4.5 * Math.max(0.5, s); g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + sw * h * 0.1, hy - h * 0.13); g.stroke(); }
+        }
+      }
+      function lilyPad(g, x, y, s, flower, seed) {
+        const r = rnd('lp' + seed), rx = (16 + r() * 22) * s, ry = rx * TILT, notch = r() * Math.PI * 2;
+        g.fillStyle = C.pad; g.beginPath(); g.ellipse(x, y, rx, ry, 0, notch + 0.35, notch + Math.PI * 2 - 0.05); g.lineTo(x, y); g.closePath(); g.fill();
+        g.strokeStyle = C.cream + '0.10)'; g.lineWidth = 1; g.stroke();
+        if (flower) {
+          g.fillStyle = 'rgba(214,150,160,.75)';
+          for (let p = 0; p < 5; p++) { const a = -Math.PI / 2 + (p - 2) * 0.45; g.beginPath(); g.ellipse(x + Math.cos(a) * 4 * s, y - 3 * s + Math.sin(a) * 2 * s, 2.6 * s, 6 * s, a + Math.PI / 2, 0, Math.PI * 2); g.fill(); }
+          g.fillStyle = 'rgba(236,217,210,.8)'; g.beginPath(); g.arc(x, y - 3 * s, 1.6 * s, 0, Math.PI * 2); g.fill();
+        }
+      }
+      function build() {
+        const R = rnd('pads'); pads = [];
+        for (let i = 0, n = 0; i < 80 && n < 9; i++) {
+          const x = W * (R() < 0.5 ? 0.03 + R() * 0.3 : 0.67 + R() * 0.3), y = WT + (H - WT) * (0.12 + R() * 0.8);
+          if (!inPond(x, y, 0.92)) continue;
+          const S = 96, [c, g] = offc(S, S / 2);
+          lilyPad(g, S / 2, S / 4 + 4, dp(y) * K * 1.25, R() < 0.3, n++);
+          pads.push({ hx: x, hy: y, x, y, vx: 0, vy: 0, c, S, ph: R() * 6 });
+        }
+        layoutPlants();
+        // each plant is drawn ONCE; the wind leans the picture (about 350 strokes a frame before)
+        for (const p of plants) {
+          const s = p.d * 1.15 * K * (p.near ? 1.15 : 1.9), tall = 70 * s + 12, wide = 22 * s + tall * 1.2, [c, g] = offc(wide, tall + 6);
+          drawPlant(g, Object.assign({}, p, { x: wide / 2, y: tall }), 0, 0, false);
+          p.c = c; p.w = wide; p.h = tall;
+        }
+      }
+      function lean(p, t, wind, up, dx) {
+        const sh = (Math.sin(t * 1.1 + p.seed) * 0.06 + Math.sin(t * 0.37 + p.seed) * 0.04) * (1 + wind * 1.5);
+        pcx.setTransform(dpr, 0, -sh * dpr, up * dpr, (p.x + dx) * dpr, p.y * dpr); pcx.drawImage(p.c, -p.w / 2, -p.h, p.w, p.h + 6);
+      }
+      function ring(x, y, strength, n = 3) {
+        const d = dp(y);
+        if (rings.length > 70) rings.splice(0, n);
+        for (let k = 0; k < n; k++) rings.push({ x, y, d, max: (260 + Math.random() * 120) * d * strength * K * (1 - k * 0.22), age: -k * 30, life: 360 - k * 40, a: (0.85 - k * 0.2) * Math.min(1, strength + 0.2) });
+      }
+      const splash = (x, y) => { if (rings.length < 60) { const d = dp(y); rings.push({ x, y, d, max: 34 * d, age: 0, life: 46, a: 0.55 }); } };   // a raindrop: small and quick
+      function drop() {
+        if (!on) return;
+        timer = setTimeout(drop, 500 + Math.random() * 1100);
+        if (!pr.classList.contains('is-on')) return;
+        let x, y, n = 0;
+        do { y = WT + (H - WT) * (0.06 + Math.random() * 0.9); x = W * (0.03 + Math.random() * 0.94); } while (!inPond(x, y, 0.95) && ++n < 40);
+        const d = dp(y);
+        drops.push({ x, y, t: 0, fall: 34 + 20 * d, len: (26 * d + 10) * Math.max(0.7, K), d });
+      }
+      function size() {
+        W = pr.clientWidth; CH = pr.clientHeight; H = Math.round(CH * 0.62); WT = Math.round(H * 0.4);
+        K = Math.max(0.5, Math.min(1, W / 760));
+        // a phone is tall: the ellipse is made wide enough that its near edge still runs off the bottom
+        RX = Math.max(W * 0.47, (H - WT) * 0.58 / TILT); RY = RX * TILT; PX = W / 2; PY = WT + RY;
+        for (const c of [cv, pcv]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+        cx.fillStyle = '#120a0c'; cx.fillRect(0, 0, cv.width, cv.height);
+        build(); RW = W; rcv.width = RW; rcv.height = CH;   // streaks are soft: 1x is enough
+      }
+      function weather(now, rain, storm) {
+        const wet = rain > 0.001 || streaks.length > 0 || flash > 0.01;   // dry = the full-screen layer is off
+        if (wet !== raining) { raining = wet; rcv.style.display = wet ? '' : 'none'; }
+        if (!wet) return;
+        rcx.clearRect(0, 0, RW, CH);
+        const wind = 0.08 + rain * 0.12 + storm * 0.28, top = CH - H;
+        spawnAcc += (rain * 6 + storm * 7) * Math.max(0.45, K) * step;
+        while (spawnAcc >= 1) {
+          spawnAcc--;
+          const x = Math.random() * (RW + 200) - 100;
+          let tx, ty, n = 0; do { ty = WT + (H - WT) * Math.random(); tx = x + wind * (top + ty); } while (!inPond(tx, ty) && ++n < 3);
+          const lands = inPond(tx, ty);
+          streaks.push({ x, y: -30 - Math.random() * 200, v: 16 + rain * 8 + storm * 8 + Math.random() * 6, len: 12 + rain * 16 + storm * 14, end: lands ? top + ty : CH + 40, py: ty, lands });
+        }
+        if (streaks.length) {
+          rcx.strokeStyle = `rgba(236,217,210,${(0.16 + 0.12 * rain + 0.1 * storm).toFixed(3)})`; rcx.lineWidth = 1; rcx.lineCap = 'round';
+          rcx.beginPath();
+          streaks = streaks.filter(p => {
+            p.y += p.v * step;
+            const x = p.x + wind * p.y;
+            rcx.moveTo(x, p.y); rcx.lineTo(x - wind * p.len, p.y - p.len);
+            if (p.y >= p.end) { if (p.lands) if (Math.random() < 0.6 - storm * 0.25) splash(x, p.py); return false; }
+            return true;
+          });
+          rcx.stroke();
+        }
+        if (storm > 0.05 && now > nextBolt) {
+          bolt = makeBolt(); flash = 1; flash2 = now + 110 + Math.random() * 90; buzz(12);
+          nextBolt = now + (2600 + Math.random() * 5200) * (1.4 - storm * 0.6);
+        }
+        if (flash2 && now > flash2) { flash = Math.max(flash, 0.8); flash2 = 0; }
+        if (flash > 0.01) {
+          rcx.fillStyle = `rgba(236,222,232,${(flash * 0.24 * storm).toFixed(3)})`; rcx.fillRect(0, 0, RW, CH);   // the whole sky and the pond, no edge
+          if (bolt) {
+            const line = pts => { rcx.beginPath(); pts.forEach(([x, y], i) => i ? rcx.lineTo(x, y) : rcx.moveTo(x, y)); rcx.stroke(); };
+            rcx.lineJoin = 'round';
+            for (const [w, a] of [[16, .07], [8, .14], [2.2, 1]]) { rcx.lineWidth = w; rcx.strokeStyle = `rgba(250,240,246,${(flash * a).toFixed(3)})`; line(bolt.pts); }   // the glow, without a shadow blur
+            rcx.lineWidth = 1.1; bolt.forks.forEach(line);
+          }
+          flash *= Math.pow(0.88, step);
+        } else bolt = null;
+      }
+      let want = 0, idle = 0, finger = null, lastSp = -1, slow = 0;
+      function movePads(t) {
+        for (const p of pads) {
+          if (finger) {
+            const dx = p.x - finger.x, dy = (p.y - finger.y) / TILT, d = Math.hypot(dx, dy) || 1;
+            if (d < 76) { const f = (1 - d / 76) * 0.55 * step; p.vx += dx / d * f + finger.vx * 0.02; p.vy += dy / d * f * TILT; }
+          }
+          const nx = p.x + p.vx * step, ny = p.y + p.vy * step;
+          if (inPond(nx, ny, 0.97) && ny < H - 8) { p.x = nx; p.y = ny; } else { p.vx *= -0.4; p.vy *= -0.4; }
+          p.vx += ((p.hx - p.x) * 0.0006 + Math.sin(t * 0.5 + p.ph) * 0.002) * step; p.vy += (p.hy - p.y) * 0.0006 * step;   // slowly home
+          const drag = Math.pow(0.965, step); p.vx *= drag; p.vy *= drag;
+        }
+      }
+      function frame(now, dt) {
+        step = Math.min(3, dt * 60);
+        idle += dt; if (idle > 2.5) want = Math.max(0, want - dt * 0.045);   // left alone, it clears in about 20 s
+        const sp = Math.round(wx * 10) / 10; if (sp !== lastSp) { lastSp = sp; pr.style.setProperty('--sp', sp); }   // re-blurring the title is dear: ten steps, not every frame
+        const t = (now - t0) / 1000;
+        pcx.setTransform(dpr, 0, 0, dpr, 0, 0); pcx.clearRect(0, 0, W, H);
+        // THE ECHO (Hydra's `src(o0).color(.93,.87,.9).add(pond, .22)`, same sum on the canvas itself):
+        // last frame × the tint, never darker than the card, then this frame's rings added on top.
+        // Hydra needed the pond copied into WebGL every frame, which is what lagged on a phone.
+        cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1;
+        cx.globalCompositeOperation = 'multiply'; cx.fillStyle = `rgb(${Math.round(255 * Math.pow(0.93, step))},${Math.round(255 * Math.pow(0.87, step))},${Math.round(255 * Math.pow(0.9, step))})`; cx.fillRect(0, 0, W, H);
+        cx.globalCompositeOperation = 'lighten'; cx.fillStyle = '#120a0c'; cx.fillRect(0, 0, W, H);
+        cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.min(1, 0.32 * step);
+        movePads(t); for (const p of pads) pcx.drawImage(p.c, p.x - p.S / 2, p.y - p.S / 4 - 4, p.S, p.S / 2);
+        wx += (want - wx) * (1 - Math.pow(0.96, step));
+        const rain = smooth(0.25, 0.65, wx), storm = smooth(0.7, 0.92, wx), wind = rain * 0.5 + storm * 0.6;
+        cx.save(); clipPond(cx);
+        const RN = 5;
+        for (let i = 0; i < RN; i++) {
+          const k = (t * 0.022 + i / RN) % 1, m = 0.06 + 0.94 * k, a = Math.pow(Math.sin(Math.PI * k), 1.6) * 0.62;
+          cx.strokeStyle = C.cream + a.toFixed(3) + ')'; cx.lineWidth = 1.1;
+          cx.beginPath(); cx.ellipse(PX, PY, RX * m, RY * m, 0, 0, Math.PI * 2); cx.stroke();
+          cx.strokeStyle = C.rim + (a * 0.6).toFixed(3) + ')';
+          cx.beginPath(); cx.ellipse(PX, PY + 2, RX * m * 0.995, RY * m * 0.99, 0, 0, Math.PI * 2); cx.stroke();
+        }
+        pcx.globalAlpha = 0.16;
+        for (const p of plants) if (p.refl) lean(p, t, wind, -0.55, Math.sin(t * 1.3 + p.seed) * 1.5);
+        pcx.globalAlpha = 1;
+        drops = drops.filter(p => {
+          p.t += step;
+          const f = p.t / p.fall, top = p.y - (1 - f * f) * (CH * 0.3) * p.d, seen = Math.max(0, Math.min(1, (top - p.len) / 40));   // fades in: no line where the canvas starts
+          const gr = cx.createLinearGradient(p.x, top - p.len, p.x, top);
+          gr.addColorStop(0, C.cream + '0)'); gr.addColorStop(1, C.cream + (0.8 * p.d * seen).toFixed(3) + ')');
+          cx.strokeStyle = gr; cx.lineWidth = 1.5 * p.d + 0.5; cx.lineCap = 'round';
+          cx.beginPath(); cx.moveTo(p.x, top - p.len); cx.lineTo(p.x, top); cx.stroke();
+          if (f >= 1) { ring(p.x, p.y, 1); return false; }
+          return true;
+        });
+        rings = rings.filter(r => {
+          r.age += step; if (r.age < 0) return true;
+          const k = r.age / r.life; if (k >= 1) return false;
+          const rad = 2 + r.max * (0.25 * (1 - Math.pow(1 - k, 2)) + 0.75 * k);
+          const a = r.a * Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * k)), 1.6) * (0.4 + 0.6 * r.d);
+          cx.strokeStyle = C.cream + a.toFixed(3) + ')'; cx.lineWidth = (1.8 - k) * r.d + 0.4;
+          cx.beginPath(); cx.ellipse(r.x, r.y, rad, rad * TILT, 0, 0, Math.PI * 2); cx.stroke();
+          cx.strokeStyle = C.rim + (a * 0.7).toFixed(3) + ')'; cx.lineWidth = 1;
+          cx.beginPath(); cx.ellipse(r.x, r.y + 1.5, rad * 0.93, rad * 0.93 * TILT, 0, 0, Math.PI * 2); cx.stroke();
+          return true;
+        });
+        cx.restore();
+        for (const p of plants) lean(p, t, wind, 1, 0);
+        // a phone that still can't keep up gets a softer pond instead of a slow one
+        slow = Math.max(0, slow + (dt > 0.024 ? 1 : -0.5)); if (slow > 45 && dpr > 1) { slow = 0; dpr = 1; size(); }
+        weather(now, rain, storm);
+      }
+      size();
+      m.stops.push(() => { on = false; clearTimeout(timer); });
+      pr.classList.add('pm-ready');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { for (let i = 0; i < 30; i++) frame(performance.now(), 1 / 60); return; }
+      timer = setTimeout(drop, 900);
+      // the finger
+      const pad = pr.querySelector('.mr-touch'), at = e => { const [x, y] = localXY(pr, e), k = pr.getBoundingClientRect().width / W || 1; return [x / k, y / k - (CH - H)]; };
+      const wake = (x, y, k) => { if (inPond(x, y) && y > WT && rings.length < 64) { const d = dp(y); rings.push({ x, y, d, max: 150 * d * k, age: 0, life: 120 + 40 * k, a: 0.5 }); } };
+      let lx = 0, ly = 0, gone = 0;
+      pad.addEventListener('pointerdown', e => {
+        const [x, y] = at(e); lx = x; ly = y; gone = 0; idle = 0;
+        finger = { x, y, vx: 0 };
+        if (inPond(x, y)) { ring(x, y, 0.8, 2); buzz(); pr.classList.add('pm-tapped'); }
+        want = Math.min(1, want + 0.03);
+        try { pad.setPointerCapture(e.pointerId); } catch (er) {}
+      });
+      pad.addEventListener('pointermove', e => {
+        if (!finger) return;
+        const [x, y] = at(e), d = Math.hypot(x - lx, y - ly); if (d < 1) return;
+        finger.vx = Math.max(-20, Math.min(20, x - finger.x)); finger.x = x; finger.y = y; idle = 0;
+        gone += d; want = Math.min(1, want + d / 6500);   // 6500 px of stirring = the full storm
+        if (gone > 20) { gone = 0; wake(x, y, 0.7 + Math.min(1, d / 26) * 0.6); }
+        lx = x; ly = y;
+      });
+      const up = () => { finger = null; };
+      pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+      m.stops.push(whileOn(pr, m, frame, () => { up(); want = 0; }));
+    },
+  };
+
+  /* ══ THE LIGHT FOUR (csharp-beta, 12-26): Nina Jirachi, twenty one pilots, Sickboyrari, Slayyyter ══
+     Eric: "remember lightweight version, slayyyter's was a good compromise" (= the website's plain phone
+     page instead of its 3D room). So: no WebGL, no video, no per-frame work unless something is moving.
+     Their markup is written at mount and thrown away at unmount (`stage`), so a promo far down the
+     feed is one empty box, and state classes live on `.px` (nothing to reset). */
+  const px = pr => pr.querySelector('.px');
+  function stage(pr, m, html) { pr.innerHTML = html; m.stops.push(() => { pr.innerHTML = ''; }); return px(pr); }
+  const calmly = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* a torn-paper edge (website themes.js torn): a jagged clip-path, seeded so it never moves */
+  function torn(seed, jag) {
+    const r = rand('torn-' + seed), pts = [], J = jag || 2.2, N = 14;
+    for (let i = 0; i <= N; i++) pts.push([i / N * 100, r() * J]);
+    for (let i = 1; i <= N; i++) pts.push([100 - r() * J, i / N * 100]);
+    for (let i = N - 1; i >= 0; i--) pts.push([i / N * 100, 100 - r() * J]);
+    for (let i = N - 1; i >= 1; i--) pts.push([r() * J, i / N * 100]);
+    return `polygon(${pts.map(p => p[0].toFixed(1) + '% ' + p[1].toFixed(1) + '%').join(',')})`;
+  }
+
+  /* ══ NINA JIRACHI · "HEARTWARE" (MOCK) — rub (or tap) the picture until it decodes ══
+     The website's nina.exe: her photo in a 4-colour ordered dither (PAL + BAYER), the real picture
+     coming through where you rub; at the end the window switches off like an old TV, the page goes
+     light and the heart + the terminal's track list appear. Left out: the mycelium and the rhythm game. */
+  const NINA = {
+    html: () => '',
+    face: null,
+    mount(pr, m) {
+      const box = stage(pr, m, `<div class="px">
+        <div class="nj-floor" aria-hidden="true"><canvas></canvas></div>
+        <canvas class="nj-heart"></canvas>
+        <div class="nj-win"><div class="nj-bar-t"><span>nina.exe</span><i></i><i></i><i></i></div>
+          <div class="nj-pic"><canvas class="nj-canvas"></canvas><i class="nj-scan"></i>${HINT}</div>
+          <div class="nj-statusbar"><div class="nj-status"><b>connecting…</b><span>0%</span></div><div class="nj-bar"><i></i></div></div></div>
+        <div class="nj-text"><h2 class="nj-title">HEARTWARE</h2>
+          <div class="nj-meta"><span>nina jirachi</span><span>new album</span><b>09.09.27</b></div>
+          <div class="nj-row">${PRESAVE('nj-presave')}${MOCK}</div></div>
+        <div class="nj-term"><div class="nj-bar-t"><span>terminal</span><i></i><i></i><i></i></div><div class="nj-term-body"><pre></pre><i class="nj-caret"></i></div></div>
+      </div>`);
+      const win = box.querySelector('.nj-canvas'), g = win.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+      const w = win.clientWidth, h = win.clientHeight, GX = 20, GY = 25, PXs = 3, R = 40;
+      { // the grid floor, painted once
+        const c = box.querySelector('.nj-floor canvas'), W = c.clientWidth, H = c.clientHeight, q = c.getContext('2d'); c.width = W * dpr; c.height = H * dpr; q.scale(dpr, dpr); q.lineWidth = 1;
+        for (let i = 1; i < 15; i++) { const y = H * 3.2 / (i + 2.2); q.strokeStyle = `rgba(110,246,255,${(0.42 * y / H).toFixed(2)})`; if (y > H) continue; q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }
+        const s = q.createLinearGradient(0, H * .18, 0, H); s.addColorStop(0, 'rgba(255,61,242,0)'); s.addColorStop(1, 'rgba(255,61,242,.45)'); q.strokeStyle = s; q.beginPath(); for (let i = -12; i <= 12; i++) { q.moveTo(W / 2 + i * 8, H * .18); q.lineTo(W / 2 + i * 62, H); } q.stroke();
+      }
+      const PAL = [[5, 6, 14], [36, 52, 255], [110, 246, 255], [255, 214, 246]], BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const canvas = (a, b) => { const c = document.createElement('canvas'); c.width = Math.round(a); c.height = Math.round(b); return c; };
+      win.width = w * dpr; win.height = h * dpr;
+      const col = canvas(w * dpr, h * dpr), dab = canvas(R * 2 * dpr, R * 2 * dpr), dg = dab.getContext('2d'), grid = new Uint8Array(GX * GY);
+      const st = box.querySelector('.nj-status'), bar = box.querySelector('.nj-bar i');
+      let done = 0, ready = false, open = false, light = false;
+      const say = (t, n) => { st.firstChild.textContent = t; st.lastChild.textContent = n + '%'; bar.style.transform = `scaleX(${n / 100})`; };
+      function build(img) {
+        const cg = col.getContext('2d'), W = col.width, H = col.height;
+        if (img) { const k = Math.max(W / img.width, H / img.height), a = img.width * k, b = img.height * k; cg.drawImage(img, (W - a) / 2, (H - b) / 2.6, a, b); }
+        else { const s = cg.createLinearGradient(0, 0, W, H); s.addColorStop(0, '#2434ff'); s.addColorStop(.5, '#6ef6ff'); s.addColorStop(1, '#ff9cf0'); cg.fillStyle = s; cg.fillRect(0, 0, W, H); }
+        const lw = Math.ceil(w / PXs), lh = Math.ceil(h / PXs), low = canvas(lw, lh), lg = low.getContext('2d'); lg.drawImage(col, 0, 0, lw, lh);
+        try {
+          const d = lg.getImageData(0, 0, lw, lh), p = d.data;
+          for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
+            const i = (y * lw + x) * 4, L = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255;
+            const v = Math.min(2.999, Math.pow(L, 0.9) * 3), base = Math.floor(v), c = PAL[base + (v - base > (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16 ? 1 : 0)];
+            p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; p[i + 3] = 255;
+          }
+          lg.putImageData(d, 0, 0);
+        } catch (e) {}
+        g.imageSmoothingEnabled = false; g.drawImage(low, 0, 0, win.width, win.height); g.imageSmoothingEnabled = true;
+        ready = true; say('rub to decode', 0); pr.classList.add('pm-ready');
+      }
+      // one soft round piece of the real picture, laid on the dither (no full-size mask to redraw)
+      function rub(x, y) {
+        const S = dab.width, k = S / 2;
+        dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, S, S); dg.drawImage(col, k - x * dpr, k - y * dpr);
+        const s = dg.createRadialGradient(k, k, 0, k, k, k); s.addColorStop(0, '#000'); s.addColorStop(0.65, 'rgba(0,0,0,.9)'); s.addColorStop(1, 'rgba(0,0,0,0)');
+        dg.globalCompositeOperation = 'destination-in'; dg.fillStyle = s; dg.fillRect(0, 0, S, S);
+        g.drawImage(dab, x * dpr - k, y * dpr - k);
+        for (let b = 0; b < GY; b++) for (let a = 0; a < GX; a++) { const i = b * GX + a; if (!grid[i] && Math.hypot((a + .5) * w / GX - x, (b + .5) * h / GY - y) < R * 0.85) { grid[i] = 1; done++; } }
+      }
+      const pct = () => Math.min(100, Math.round(done / (GX * GY) / 0.82 * 100));
+      function check() {
+        const n = pct(); say(n < 100 ? 'decoding signal' : 'signal locked ♥', n);
+        if (n < 100 || open) return;
+        open = true; g.drawImage(col, 0, 0); buzz(25); box.classList.add('is-locked');
+        setTimeout(() => { if (m.alive) box.classList.add('is-gone'); }, 700);
+        setTimeout(() => { if (m.alive) { light = true; t0 = performance.now(); box.classList.add('is-light'); } }, 1250);
+      }
+      let last = null, blooms = [];
+      const at = e => { const r = win.getBoundingClientRect(), k = r.width / w || 1; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
+      win.addEventListener('pointerdown', e => { if (!ready || open) return; last = at(e); pr.classList.add('pm-tapped'); rub(...last); check(); });
+      win.addEventListener('pointermove', e => {
+        if (!last || open) return;
+        const [x, y] = at(e), d = Math.hypot(x - last[0], y - last[1]), n = Math.max(1, Math.ceil(d / 14)); if (d < 3) return;
+        for (let i = 1; i <= n; i++) rub(last[0] + (x - last[0]) * i / n, last[1] + (y - last[1]) * i / n);
+        last = [x, y]; check();
+      });
+      const up = () => { last = null; }; win.addEventListener('pointerup', up); win.addEventListener('pointercancel', up);
+      onTapOf(win, e => { if (ready && !open) { const [x, y] = at(e); blooms.push({ x, y, t: 0 }); buzz(); } });   // a tap decodes a whole patch, spreading out
+
+      // the wireframe heart (website drawHeart): same model, lines grouped into five strengths so it's five strokes, not 430
+      const hcv = box.querySelector('.nj-heart'), hg = hcv.getContext('2d'), hd = Math.min(1.5, devicePixelRatio || 1);
+      const hf = t => [16 * Math.pow(Math.sin(t), 3) / 17, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17];
+      const RINGS = 9, SEG = 48, LON = 16, MODEL = [];
+      for (let i = 0; i < RINGS; i++) { const z = -1 + 2 * i / (RINGS - 1), k = Math.pow(Math.max(0, 1 - z * z), 0.55); MODEL.push(Array.from({ length: SEG }, (_, j) => { const [x, y] = hf(j / SEG * Math.PI * 2); return [x * k, y * k + 0.08, z * 0.42]; })); }
+      let spin = 0, kick = 0, hw = 0;
+      function heart(now, dt) {
+        if (!hw) { hw = hcv.clientWidth; hcv.width = hcv.height = Math.round(hw * hd); }
+        kick *= Math.pow(0.12, dt); spin += dt * (0.5 + kick * 9);
+        const ca = Math.cos(spin), sa = Math.sin(spin), cb = Math.cos(.25), sb = Math.sin(.25), S = hw * 0.42 * (1 + 0.035 * Math.pow(Math.max(0, Math.sin(now / 1000 * 2.4 * Math.PI)), 12) + kick * .08);
+        const P = MODEL.map(r => r.map(([x, y, z]) => { const X = x * ca + z * sa, Z0 = -x * sa + z * ca, Y = y * cb - Z0 * sb, Z = y * sb + Z0 * cb, f = 3 / (3 + Z); return [hw / 2 + X * S * f, hw / 2 + Y * S * f, Z]; }));
+        const B = [[], [], [], [], []];
+        P.forEach(r => { for (let j = 0; j < SEG; j++) { const a = r[j], b = r[(j + 1) % SEG], q = 1 - ((a[2] + b[2]) / 2 + 1.2) / 2.4; B[Math.max(0, Math.min(4, Math.floor(q * 5)))].push(a, b); } });
+        hg.setTransform(hd, 0, 0, hd, 0, 0); hg.clearRect(0, 0, hw, hw);
+        const pass = (dx, c, lw) => {
+          hg.lineWidth = lw;
+          B.forEach((seg, i) => { if (!seg.length) return; hg.strokeStyle = c + (0.25 + 0.55 * (i + .5) / 5).toFixed(2) + ')'; hg.beginPath(); for (let k = 0; k < seg.length; k += 2) { hg.moveTo(seg[k][0] + dx, seg[k][1]); hg.lineTo(seg[k + 1][0] + dx, seg[k + 1][1]); } hg.stroke(); });
+          hg.strokeStyle = c + '0.28)'; hg.beginPath(); for (let l = 0; l < LON; l++) { const j = Math.round(l * SEG / LON) % SEG; P.forEach((r, i) => i ? hg.lineTo(r[j][0] + dx, r[j][1]) : hg.moveTo(r[j][0] + dx, r[j][1])); } hg.stroke();
+        };
+        if (kick > 0.06) { pass(kick * 6, 'rgba(255,61,242,', 1); pass(-kick * 6, 'rgba(46,233,255,', 1); }
+        pass(0, 'rgba(36,52,255,', 1.2);
+      }
+      onTapOf(hcv, () => { if (light) { kick = Math.min(1.6, kick + 1); buzz(12); } });
+
+      const TEXT = ['01  heartware.wav', '02  i.d.k.u.', '03  rabbit in a machine', '04  y2luv', '05  softlock', '06  ghost in the cache', '07  please don\'t delete me', '08  ctrl+heart', '09  new signal'].join('\n');
+      const term = box.querySelector('.nj-term pre'); let t0 = 0, shown = 0, odd = false;
+      m.stops.push(whileOn(pr, m, (now, dt) => {
+        if (blooms.length && !open) {
+          blooms = blooms.filter(b => { b.t += dt; const k = Math.min(1, b.t / .45), r = 62 * (1 - (1 - k) * (1 - k)); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + b.t * 3; rub(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r); } return k < 1; });
+          check();
+        }
+        if (!light) return;
+        if (shown < TEXT.length) { const n = Math.min(TEXT.length, Math.floor((now - t0 - 500) / 22)); if (n > shown) { shown = n; term.textContent = TEXT.slice(0, n); } }
+        if (calmly()) { if (!hw) heart(0, 0); return; }
+        odd = !odd; if (odd || kick > .05) heart(now, odd && kick <= .05 ? dt * 2 : dt);     // 30 a second is plenty, 60 while it spins
+      }));
+      artistPic('nina jirachi').then(a => a && a.picture_xl ? new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = a.picture_xl; }) : null).then(i => { if (m.alive) build(i); });
+    },
+  };
+
+  /* ══ TWENTY ONE PILOTS · "PAPER WINGS" (MOCK) — tap, and the paper wings open ══
+     The website's own feathers (themes.js featherPath + tracts, as is). Each feather is drawn once;
+     opening moves the pictures for 1.3 s, then the wings are two still canvases that CSS lets breathe. */
+  const qb = (p0, p1, p2, t) => [(1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]];
+  function featherPath(L, w, bend, asym) {
+    const P0 = [0, 0], P1 = [L * 0.5, bend * L], P2 = [L, 0], N = 18, lead = [], trail = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, p = qb(P0, P1, P2, t), d = [2 * (1 - t) * (P1[0] - P0[0]) + 2 * t * (P2[0] - P1[0]), 2 * (1 - t) * (P1[1] - P0[1]) + 2 * t * (P2[1] - P1[1])];
+      const dl = Math.hypot(d[0], d[1]) || 1, nx = -d[1] / dl, ny = d[0] / dl;
+      const u = Math.max(0, (t - 0.07) / 0.93);                                      // the bare quill first
+      const prof = u <= 0 ? 0 : Math.pow(u, 0.42) * Math.pow(Math.max(0, 1 - Math.pow(u, 3.2)), 0.62);   // swell, then taper to a soft point
+      const wl = w * (1 - asym) * prof, wt = w * asym * prof;
+      lead.push([p[0] + nx * wl, p[1] + ny * wl]);
+      trail.push([p[0] - nx * wt, p[1] - ny * wt]);
+    }
+    const pts = lead.concat(trail.reverse());
+    // smooth closed outline (Catmull-Rom → cubic Béziers)
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length; i++) {
+      const p0 = pts[(i - 1 + pts.length) % pts.length], p1 = pts[i], p2 = pts[(i + 1) % pts.length], p3 = pts[(i + 2) % pts.length];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    const mid = qb(P0, P1, P2, 0.5);
+    const rach = `M${(L * 0.04).toFixed(1)} 0Q${P1[0].toFixed(1)} ${P1[1].toFixed(1)} ${(L * 0.9).toFixed(1)} ${(qb(P0, P1, P2, 0.9)[1]).toFixed(1)}`;
+    // two or three barb notches on the trailing vane: short strokes angled toward the tip
+    let barbs = '';
+    [0.42, 0.62, 0.8].slice(0, L > 160 ? 3 : 1).forEach(t => {
+      const p = qb(P0, P1, P2, t), k = Math.max(0, (t - 0.07) / 0.93), wt = w * asym * Math.pow(k, 0.42) * Math.pow(1 - Math.pow(k, 3.2), 0.62);
+      barbs += `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${(p[0] + wt * 0.5).toFixed(1)} ${(p[1] - wt * 0.95).toFixed(1)}`;
+    });
+    return { d: d + 'Z', rach, barbs, mid };
+  }
+  // the skeleton, in wing units (root = shoulder at the screen edge, x inward, y down)
+  /* the skeleton, in wing units (root = shoulder at the screen edge, x inward,
+     y down). Round 7 (Eric 12-07: "the top part is too rigid, like a scythe —
+     round it out"): the arm is a CURVE now, not two straight bones — a
+     quadratic arc shoulder → wrist bulging up and out, and the hand rolls over
+     the top in a second arc — so the leading edge is a soft dome. */
+  const BONE = { S: [8, -40], C: [34, -470], W: [250, -520], HC: [340, -560], H: [384, -440] };
+  const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const arm = t => qb(BONE.S, BONE.C, BONE.W, t);       // shoulder → wrist
+  const hand = t => qb(BONE.W, BONE.HC, BONE.H, t);     // wrist → tip, rolling over the top
+  // the arm's outward normal at t (pointing up/out, away from the feathers)
+  const armN = t => { const a = arm(Math.max(0, t - 0.01)), b = arm(Math.min(1, t + 0.01)); const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; };
+  const off = (p, n, d) => [p[0] - n[0] * d, p[1] - n[1] * d];   // d px in from the edge
+  function tracts() {
+    // a touch of unevenness (seeded) so the tips stagger like real feathers instead of a comb
+    let n = 0;
+    const F = [], add = (cls, p, ang, L, w, bend, asym) => { n++; const j = Math.sin(n * 2.7) * 0.5 + Math.sin(n * 1.3) * 0.5; F.push({ cls, x: p[0], y: p[1], a: ang + j * (cls === 'p' ? 0.8 : 2.2), L: L * (1 + j * 0.05), w, bend, asym }); };
+    // UNDERCARRIAGE (round 7: "lacking — more feathers"), drawn first so it sits behind:
+    // a soft under-layer of down along the inner arm, filling between the shoulder and the flight feathers
+    for (let i = 0; i < 14; i++) { const t = 0.03 + 0.6 * i / 13; add('d', off(arm(t), armN(t), 40), 106 - 6 * (i / 13), 420 + 160 * (i / 13), 60, 0.1, 0.5); }
+    // an inner row of secondaries behind the main row, a little longer and further back: a fuller, ragged hem
+    for (let i = 0; i < 14; i++) { const t = 0.42 + 0.58 * i / 13; add('s2', off(arm(t), armN(t), 26), 108 - 8 * (i / 13), 470 + 150 * (i / 13), 54, 0.08, 0.6); }
+    // primaries: 10 off the hand, longest toward the tip, hanging down and curving back toward the body
+    for (let i = 0; i < 13; i++) { const t = i / 12; add('p', hand(t), 99 - 10 * t, 660 + 200 * Math.sin(Math.PI * (0.2 + 0.55 * t)), 58, -(0.07 + 0.08 * t), 0.7); }   // 13, wider: no gaps between them
+    // secondaries: 14 along the forearm
+    for (let i = 0; i < 14; i++) { const t = 0.4 + 0.6 * i / 13; add('s', off(arm(t), armN(t), 12), 104 - 8 * (i / 13), 410 + 160 * (i / 13), 52, 0.05, 0.6); }
+    // tertials: 6 by the elbow, swept back toward the body
+    for (let i = 0; i < 7; i++) { const t = 0.12 + 0.3 * i / 6; add('t', off(arm(t), armN(t), 16), 110 - 6 * (i / 6), 420 + 110 * (i / 6), 56, 0.08, 0.55); }
+    // primary coverts: over the primaries' bases
+    for (let i = 0; i < 9; i++) { const t = -0.02 + 0.98 * i / 8; add('pc', hand(t), 94 - 16 * (i / 8), 210 + 40 * (i / 8), 40, -0.05, 0.62); }
+    // greater coverts: over the secondaries' bases
+    for (let i = 0; i < 16; i++) { const t = 0.16 + 0.86 * i / 15; add('gc', off(arm(Math.min(1, t)), armN(Math.min(1, t)), 6), 104 - 10 * (i / 15), 160 + 30 * (i / 15), 40, 0.04, 0.58); }
+    // median coverts: a shorter row higher up, following the curve
+    for (let i = 0; i < 18; i++) { const t = 0.06 + 0.94 * i / 17; add('mc', off(arm(t), armN(t), 2), 100 - 12 * (i / 17), 92 + 22 * (i / 17), 32, 0.03, 0.55); }
+    // lesser coverts: small crimson scallops along the rounded leading edge, carrying on over the hand
+    for (let i = 0; i < 26; i++) { const t = i / 25; const p = t < 0.8 ? arm(t / 0.8) : hand((t - 0.8) / 0.2 * 0.35); add('lc', p, 94 - 14 * t, 38 + 10 * Math.sin(Math.PI * t), 22, 0.02, 0.5); }
+    // alula: a little tuft lying over the wrist
+    for (let i = 0; i < 3; i++) add('al', arm(0.9 + 0.04 * i), 62 - 6 * i, 110 - 18 * i, 26, 0.05, 0.62);
+    return F;
+  }
+  const WING_FILL = { p: '#f3ecdf', s: '#ebe2d1', t: '#e2d8c5', s2: '#ddd2be', d: '#d4c8b2', pc: '#f6f0e5', gc: '#f6f0e5', mc: '#e8dfcd', lc: '#d7263d', al: '#f6f0e5' };
+  const TOP = {
+    html: () => '',
+    face: null,
+    mount(pr, m) {
+      const bits = Array.from({ length: 12 }, (_, i) => { const r = rand('tp-bit' + i), a = r() * 6.283, d = 130 + r() * 170; return `<i class="tp-bit${r() < .6 ? ' tri' : ''}${r() < .35 ? ' red' : ''}" style="--x:${(Math.cos(a) * d * .75).toFixed(0)}px;--y:${(Math.sin(a) * d).toFixed(0)}px;--s:${(7 + r() * 13).toFixed(0)}px;--r:${(r() * 360).toFixed(0)}deg;--dl:${(r() * .3).toFixed(2)}s"></i>`; }).join('');
+      const box = stage(pr, m, `<div class="px">
+        <svg class="mr-defs" aria-hidden="true"><filter id="pmTpDuo" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="0.075 0.84 0.94"/><feFuncG type="table" tableValues="0.063 0.15 0.90"/><feFuncB type="table" tableValues="0.055 0.24 0.83"/></feComponentTransfer></filter></svg>
+        <div class="tp-big" aria-hidden="true"><span>PAPER</span><span>WINGS</span></div>
+        <div class="tp-stage"><figure class="tp-photo" style="clip-path:${torn('photo', 2.6)}"><img alt=""></figure>
+          <canvas class="tp-wing tp-r"></canvas><canvas class="tp-wing tp-l"></canvas><div class="tp-bits" aria-hidden="true">${bits}</div>${HINT}</div>
+        <div class="tp-info"><div class="tp-tape tp-lock" style="clip-path:${torn('tape1', 5)}"><b>twenty one pilots</b><span>the new album</span></div>
+          <div class="tp-row"><div class="tp-tape tp-date" style="clip-path:${torn('tape2', 5)}">03<i>·</i>13<i>·</i>27</div>${PRESAVE('tp-presave')}</div></div>
+        <div class="tp-strip" style="clip-path:${torn('strip', 9)}" aria-hidden="true"><span>${'out 03 · 13 · 27 — pre-save on spindeck — '.repeat(6)}</span></div>
+        ${MOCK}</div>`);
+      const st = box.querySelector('.tp-stage'), R = box.querySelector('.tp-r'), L = box.querySelector('.tp-l'), g = R.getContext('2d'), lg = L.getContext('2d');
+      const W = st.clientWidth, H = st.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(H / 1120, W / 860), PAD = 70, cw = Math.round(W / 2 + PAD), S = k * dpr;
+      for (const c of [R, L]) { c.width = cw * dpr; c.height = H * dpr; c.style.width = cw + 'px'; }
+      // every feather once, at the size it's shown
+      const F = tracts().map((f, i) => {
+        const p = featherPath(f.L, f.w, f.bend, f.asym), up = f.w + Math.max(0, -f.bend * f.L) + 4, dn = f.w + Math.max(0, f.bend * f.L) + 4;
+        const c = document.createElement('canvas'); c.width = Math.ceil((f.L + 12) * S); c.height = Math.ceil((up + dn) * S);
+        const q = c.getContext('2d'); q.scale(S, S); q.translate(6, up); q.lineJoin = q.lineCap = 'round';
+        const v = new Path2D(p.d); q.fillStyle = WING_FILL[f.cls]; q.fill(v); q.strokeStyle = '#13100e'; q.lineWidth = 2.2; q.stroke(v);
+        q.strokeStyle = f.cls === 'lc' ? 'rgba(255,236,230,.5)' : 'rgba(19,16,14,.5)'; q.lineWidth = 1.6; q.stroke(new Path2D(p.rach));
+        q.strokeStyle = 'rgba(19,16,14,.35)'; q.lineWidth = 1.4; q.stroke(new Path2D(p.barbs));
+        return { f, c, up, late: Math.max(0, Math.min(1, f.x / 400)) * .32 + (i % 7) * .012 };
+      });
+      const ease = t => 1 - Math.pow(1 - t, 3), back = t => { const q = t - 1; return 1 + 2.1 * q * q * q + 1.1 * q * q; };
+      function draw(o, opening) {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, R.width, R.height);
+        for (const p of F) {
+          const u = Math.max(0, Math.min(1, (o - p.late) / (1 - .4))), t = opening ? back(u) : ease(u), f = p.f;   // the tips follow the shoulder
+          const x = f.x * (.2 + .8 * t) + (1 - t) * -16 + t * 150, y = f.y * (.84 + .16 * t) + (1 - t) * 50, a = (91 + (f.a - 91) * (.35 + .65 * t) + (1 - t) * 5) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+          g.setTransform(c, s, -s, c, (PAD + x * k) * dpr, (y * k + H / 2) * dpr); g.drawImage(p.c, -6 * S, -p.up * S);
+        }
+        lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, L.width, L.height); lg.setTransform(-1, 0, 0, 1, L.width, 0); lg.drawImage(R, 0, 0);
+      }
+      let o = 0, goal = 0, busy = false; draw(0);
+      onTapOf(st, () => { goal = goal ? 0 : 1; busy = true; box.classList.toggle('is-open', !!goal); pr.classList.add('pm-tapped'); buzz(goal ? 18 : 8); if (calmly()) o = goal; });
+      m.stops.push(whileOn(pr, m, (now, dt) => { if (!busy) return; o = goal ? Math.min(1, o + dt / 1.3) : Math.max(0, o - dt / .7); draw(o, goal === 1); if (o === goal) busy = false; }));
+      const im = box.querySelector('.tp-photo img');
+      artistPic('twenty one pilots').then(a => { if (m.alive && a) { im.onload = () => im.classList.add('ok'); im.src = a.picture_xl || a.picture_big; } });
+      pr.classList.add('pm-ready');
+    },
+  };
+
+  /* ══ SICKBOYRARI · THE NIGHT COUNT — six night cameras, somebody saw it ══
+     The website's camera walk (exp/rari) without its 3D: each camera is a still taken from the real
+     scene (images/mk/rari-*.webp, one wide, one close; made upright for the phone with a scratch copy
+     of its main.js), under live static. Talking is the real thing, its words, its trust 0-4 from 2:
+     4 = what they saw, 1 = a lie, 0 = they're done with you. Then name who did it.
+     His three marks are Eric's files. The release shown is his latest on Deezer, not made up. */
+  const RARI_CAST = {
+    squirrel: { name: 'The squirrel', how: 'Sneakers. It watches feet all day.',
+      greet: ['I am busy. Roof stuff.', 'You look up. Most do not. What is on your feet?', 'Okay, okay, you are alright. Ask.'],
+      rounds: [
+        ['Forces. All white. Who makes them?', 'Nike. Air Force 1s.', 'Adidas.', 'The army.', 'Nike. Clean answer.', 'Nah. NAH. Wrong shelf.'],
+        ['Somebody says they copped Timbs. What did they buy?', 'Timberland boots.', 'A watch.', 'Tickets.', 'Boots. Wheat ones, probably.', 'You have never been outside in winter.'],
+        ['Shoes look right, box looks wrong, price is too good. What are they?', 'Reps. Fakes.', 'A collab.', 'Player exclusives.', 'Reps. You know.', 'You would have bought them. I am sad for you.'],
+      ],
+      clue: 'I saw the tail from up here. Thick, one colour, tip dragging. No rings on it. I know rings, I live next to one.',
+      lie: 'Striped tail. Rings all the way down. You know who has that.' },
+    cow: { name: 'The cows', how: 'They only talk to people who know cars.',
+      greet: ['We said what we said. Go on.', 'You are not from the hill. You know cars?', 'Car person. Good. Stand where we can see you.'],
+      rounds: [
+        ['Easy one. What is a Hellcat, and who builds it?', 'A supercharged Dodge.', 'A Ford. The fast Mustang.', 'Some kind of wild cat.', 'Mm. Dodge. Go on.', 'A what? No. No.'],
+        ['Trackhawk. Whose badge is on it?', 'Jeep.', 'Chevy.', 'Tesla.', 'Jeep. A truck that thinks it is a Hellcat. Correct.', 'You are guessing. We can smell guessing.'],
+        ['Scat Pack. Same family as the Hellcat, or a different house?', 'Same family. Dodge.', 'Different. That is a Ford thing.', 'That is a rap group.', 'Same house. You have sat in one.', 'Wrong house. We are done chewing on this.'],
+      ],
+      clue: 'It ran. Four legs, low, fast, straight down Waterman toward the tunnel. Nothing with wings runs like that.',
+      lie: 'It came from above. Big wings. Dropped on her like a bag of flour.' },
+    raccoon: { name: 'The raccoon', how: 'Food. He lives in the mart.',
+      greet: ['Store is closed to you.', 'You eating or you asking?', 'My guy. Anything on the shelf, it is yours.'],
+      rounds: [
+        ['Coffee milk. What is it?', 'Milk with coffee syrup. The state drink.', 'A latte.', 'Cold brew with oat milk.', 'Syrup. Yes. Autocrat, if you are serious.', 'Get out of my store with a latte.'],
+        ['Wieners, all the way. What is on them?', 'Mustard, meat sauce, onions, celery salt.', 'Ketchup and relish.', 'Cheese and bacon.', 'Up the arm. Correct.', 'Ketchup. On a wiener. In Rhode Island.'],
+        ['Summer, a paper cup, lemon. What is it?', 'Del\'s. Frozen lemonade.', 'A slushie.', 'Italian soda.', 'Del\'s. No straw, you squeeze the cup.', 'You have never had a summer here.'],
+      ],
+      clue: 'Was not me, I was on this counter all night, ask the fridge. What went past the window was bigger than me. Bigger than the fox. Long legs. Grey.',
+      lie: 'Small. Red. Pointy face. You know. Him.' },
+    cat: { name: 'The cat', how: 'She asks things with no answer. Admit what you do not know.',
+      greet: ['I am asleep.', 'I get fed twice a day. Why would I? Still. Indulge me.', 'Honest. Rare. Sit on the step.'],
+      rounds: [
+        ['How many books are in that library behind me?', 'I do not know.', 'Forty thousand exactly.', 'Seven.', 'Good. Neither do I.', 'You made that up. I can tell.'],
+        ['What am I thinking about?', 'No idea.', 'Fish.', 'Me.', 'Correct. You have no idea.', 'How dare you.'],
+        ['Did I do it?', 'I cannot say yet.', 'Yes.', 'No, never, you are perfect.', 'That is the only honest answer.', 'You do not know that. Do not say what you do not know.'],
+      ],
+      clue: 'The dog wears a collar. I wear a bell. What went by wore nothing, and it was thin. I could hear it breathing from here.',
+      lie: 'I heard wings. A big bird. I would look up, if I were you.' },
+    fox: { name: 'The fox', how: 'Slang. If you talk straight at him he bolts.',
+      greet: ['Everybody thinks it was me. Bye.', 'Before you ask: no. Now, can you even talk?', 'You are alright. Ask it sideways.'],
+      rounds: [
+        ['Somebody says "that is cap". What did they just call it?', 'A lie.', 'A hat.', 'The limit.', 'A lie. Lot of that going round tonight.', 'Cap.'],
+        ['He finessed it. What did he do?', 'Talked his way into getting it.', 'Broke it.', 'Paid full price.', 'Smooth. Like me. But I did not do THIS.', 'You could not finesse a door open.'],
+        ['Keep it on the low. Meaning?', 'Keep it quiet.', 'Keep it cheap.', 'Keep it on the floor.', 'Quiet. Good. So, quietly:', 'Loud AND wrong.'],
+      ],
+      clue: 'Look at my coat. Red. What passed me on Prospect was grey, and a head taller. And it said sorry as it went. Who says sorry?',
+      lie: 'It was the dog. The museum dog. Slipped his lead. I saw the collar shine.' },
+    coyote: { name: 'The coyote', how: 'He does not want to be judged.',
+      greet: ['Do not look at me.', 'I have not seen anything. I do not see much any more.', 'You are not here to hang me. Okay.'],
+      rounds: [
+        ['You ever been hungry? Not late for dinner. Hungry.', 'No. But I believe you.', 'Sure, I skipped lunch today.', 'Everybody gets hungry. Not everybody kills.', 'Thank you for not pretending.', 'Then you do not know anything.'],
+        ['They cut the ravine down in spring. Where do you think the mice went?', 'Gone. With everything that ate them.', 'Somewhere nicer, probably.', 'That is not my problem.', 'Gone. All of it.', 'Go back up the tunnel.'],
+        ['If I told you something, what would you do with it?', 'Write down what is true. That is all.', 'Tell everyone right away.', 'Depends what it is worth.', 'True is fine. I can live with true.', 'I thought so.'],
+      ],
+      clue: 'Nine days. I had not eaten in nine days. She was right there and she was not afraid of me. I said sorry. I said it the whole time.',
+      lie: 'I heard it was the fox. Everybody says the fox.' },
+  };
+  const RARI_CAMS = [   // who, camera, name, where the head is in the wide picture
+    ['squirrel', '03', 'Benefit & Waterman', .676, .535], ['cow', '04', 'Waterman, the hill', .467, .539], ['raccoon', '21', 'Mart, door', .596, .400],
+    ['cat', '09', 'Benefit & College', .625, .519], ['fox', '10', 'College, the hill', .418, .406], ['coyote', '20', 'Tunnel, deep', .527, .524]];
+  const RARI = {
+    html: () => '',
+    face: null,
+    mount(pr, m) {
+      const box = stage(pr, m, `<div class="px">
+        <div class="rr-view"><img class="rr-pic" alt=""><button type="button" class="rr-who"><b></b><span><i></i><i></i><i></i><i></i></span></button>${HINT}</div>
+        <i class="rr-grain" aria-hidden="true"></i><i class="rr-scan" aria-hidden="true"></i>
+        <img class="rr-text" src="images/mk/rari-text.webp" alt="Sickboyrari"><img class="rr-hand" src="images/mk/rari-hand.webp" alt="">
+        <div class="rr-rel" hidden><b></b><span></span></div>
+        <div class="rr-foot"><p class="rr-log">Dot the rabbit was killed in the bus tunnel last night. Somebody on the hill saw it.</p>
+          <div class="rr-nav"><button type="button" data-go="-1" aria-label="Camera before"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><b></b><span></span></div><button type="button" data-go="1" aria-label="Next camera"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+          <div class="rr-end"><button type="button" class="rr-name">Name who did it</button><img src="images/mk/rari-label.webp" alt="Goth Money Records">${'<span class="pm-mock">MOCKUP · NOT OFFICIAL</span>'}</div></div>
+        <div class="rr-talk"><div class="rr-th"><b></b><span></span></div><p class="rr-say"></p><div class="rr-opts"></div></div>
+      </div>`);
+      const $ = s => box.querySelector(s), pic = $('.rr-pic'), who = $('.rr-who'), grain = $('.rr-grain'), view = $('.rr-view');
+      const src = (w, near) => `images/mk/rari-${w}${near ? '-near' : ''}.webp`;
+      const trust = {}, round = {}, told = {}; RARI_CAMS.forEach(c => { trust[c[0]] = 2; round[c[0]] = 0; });
+      let at = 0, token = null, over = false, seq = 0;
+      const pips = (el, n) => [...el.children].forEach((c, i) => { c.className = i < n ? 'on' : ''; });
+      // static: one noise tile, moved about by CSS
+      { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), d = g.createImageData(160, 160), r = rand('static'); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 200 + r() * 55; d.data[i + 3] = r() * r() * 255; } g.putImageData(d, 0, 0); grain.style.backgroundImage = `url(${c.toDataURL()})`; }
+      const zap = () => { box.classList.remove('is-zap'); void grain.offsetWidth; box.classList.add('is-zap'); };
+      function show(w, near) { const n = ++seq; IMG(src(w, near)).then(i => { if (!m.alive || n !== seq || !i) return; pic.src = i.src; }); }
+      function cam(d) {
+        at = (at + d + RARI_CAMS.length) % RARI_CAMS.length; const [w, no, name, x, y] = RARI_CAMS[at];
+        if (d) { zap(); buzz(); }
+        show(w); [1, -1].forEach(q => IMG(src(RARI_CAMS[(at + q + 6) % 6][0]))); IMG(src(w, 1));
+        const W = view.clientWidth, H = view.clientHeight, s = Math.max(W / 456, H / 920);      // object-fit: cover, undone
+        who.style.transform = `translate(${(W / 2 + (x * 456 - 228) * s).toFixed(1)}px,${(H / 2 + (y * 920 - 460) * s).toFixed(1)}px)`;
+        const hint = $('.pm-hint'); hint.style.left = (W / 2 + (x * 456 - 228) * s) + 'px'; hint.style.top = (H / 2 + (y * 920 - 460) * s + 40) + 'px';
+        who.querySelector('b').textContent = RARI_CAST[w].name; pips(who.querySelector('span'), trust[w]);
+        $('.rr-nav b').textContent = name; $('.rr-nav span').textContent = `Cam ${no} · ${at + 1} of ${RARI_CAMS.length}`;
+      }
+      const type = text => { const my = token = {}, el = $('.rr-say'); let i = 0; el.textContent = ''; const tick = () => { if (token !== my || !m.alive) return; el.textContent = text.slice(0, i += 3); if (i < text.length) setTimeout(tick, 18); }; tick(); };
+      function panel(name, n, text, opts) {
+        box.classList.add('is-talk'); $('.rr-th b').textContent = name; $('.rr-th span').textContent = n == null ? '' : '●'.repeat(n) + '○'.repeat(4 - n); type(text);
+        const el = $('.rr-opts'); el.textContent = ''; el.classList.toggle('two', opts.length > 5);
+        opts.forEach(([t, f, away]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (away) b.className = 'away'; b.onclick = () => { buzz(); f(); }; el.appendChild(b); });
+      }
+      function leave() { token = null; box.classList.remove('is-talk'); zap(); cam(0); $('.rr-log').textContent = clues() ? `${clues()} of 6 told you what they saw.` : 'Get one of them to trust you.'; $('.rr-name').classList.toggle('on', heard() >= 2 && !over); }
+      const clues = () => Object.values(told).filter(v => v === 'clue').length, heard = () => Object.keys(told).length;
+      const AWAY = ['Walk away.', leave, 1];
+      function ask(w, lead) {
+        const c = RARI_CAST[w], n = trust[w], L = lead ? lead + '\n\n' : '';
+        if (n === 0) return panel(c.name, 0, lead || 'We are done.', [AWAY]);
+        if (told[w] === 'clue') return panel(c.name, n, L + c.clue, [['Who do you think it was?', () => panel(c.name, n, 'I am not saying a name. I told you what I saw. The name is your job.', [AWAY])], ['Thank you.', leave]]);
+        const [q, good, b1, b2, yes, no] = c.rounds[round[w] % 3];
+        const answer = ok => {
+          round[w]++; const t = trust[w] = Math.max(0, Math.min(4, trust[w] + (ok ? 1 : -1))); buzz(ok ? 14 : 6);
+          if (t === 0) return ask(w, no + ' We are done.');
+          if (t === 4) { told[w] = 'clue'; return ask(w, yes + ' Alright. You did not get this from me.'); }
+          if (t === 1) { told[w] = 'lie'; return panel(c.name, t, no + '\n\nFine. You want something to write down? ' + c.lie, [['Keep talking.', () => ask(w)], AWAY]); }
+          ask(w, ok ? yes : no);
+        };
+        panel(c.name, n, L + q, [[good, () => answer(true)], [b1, () => answer(false)], [b2, () => answer(false)]].sort(() => Math.random() - .5).concat([AWAY]));
+      }
+      const talk = () => { const w = RARI_CAMS[at][0]; pr.classList.add('pm-tapped'); buzz(12); zap(); show(w, 1); ask(w, RARI_CAST[w].greet[trust[w] <= 1 ? 0 : trust[w] >= 4 ? 2 : 1]); };
+      function accuse() {
+        const end = (name, text) => { over = true; panel(name, null, text, [['Start over', () => { over = false; for (const w in trust) { trust[w] = 2; round[w] = 0; delete told[w]; } leave(); }], AWAY]); };
+        panel('Who did it?', null, 'Say it out loud and it is said.', RARI_CAMS.map(([w]) => [RARI_CAST[w].name, () => {
+          zap(); const i = RARI_CAMS.findIndex(c => c[0] === 'coyote');
+          if (w === 'coyote') { at = i; show(w, 1); buzz(25); end('The coyote', 'Yes. Me. Nine days without eating. They cut the ravine down in spring and everything I used to hunt left with it. She was not afraid of me. I said sorry the whole time.'); }
+          else end('Signal lost', RARI_CAST[w].name + ' did not do it. You named the wrong animal out loud, on the hill, at night.');
+        }]).concat([['Not yet.', leave, 1]]));
+      }
+      onTapOf(who, talk); box.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { pr.classList.add('pm-tapped'); cam(+b.dataset.go); })); $('.rr-name').addEventListener('click', accuse);
+      cam(0); pr.classList.add('pm-ready');
+      artistPic('sickboyrari').then(a => a && /sickboyrari/i.test(a.name) ? DZ('artist/' + a.id + '/albums?limit=50') : null).then(r => {
+        const x = m.alive && r && (r.data || []).filter(v => v.release_date).sort((p, q) => q.release_date > p.release_date ? 1 : -1)[0]; if (!x) return;
+        const el = $('.rr-rel'), [Y, M, D] = x.release_date.split('-'); el.firstChild.textContent = x.title; el.lastChild.textContent = `${M}.${D}.${Y.slice(2)}`; el.hidden = false;
+      });
+    },
+  };
+
+  /* ══ SLAYYYTER · LO$T IN TRAN$LATION — make your dating profile ══
+     The website's phone page (exp/slay3d/post.html, booth.js `compose`): a selfie or a photo becomes a
+     print like the tapes', with your name, age, job and interests on it. Behind it, the fan wall.
+     THE PHOTO NEVER LEAVES THE PHONE here: nothing is uploaded (the website's page posts to a public
+     wall, unmoderated). 18 and over. The website's twelve taped photos are not used: rights unknown. */
+  const SLAY_WALL = ['i have not known peace since track 3', 'midwest princess forever', 'play it at my funeral and my wedding', 'she ate and left no crumbs', 'best night of my life was a slayyyter show', 'this album fixed my credit score', 'crying in the club (complimentary)', 'need the vinyl like i need air', 'the bridge on track 5 changed my brain chemistry', 'i drove four hours and would do it again', 'pop music is so back', 'mother is mothering', 'saw her in a basement in 2019, look at her now', 'my roommate knows every word against her will', 'put this on and the dishes did themselves', 'no skips, checked twice', 'someone tell my boss i am not coming in', 'the dollar sign is a lifestyle', 'she said what she said', 'glitter in my car for six months and counting', 'i learned the choreography in a parking lot', 'tour when', 'come to brazil', 'come to ohio', 'come to manila', 'this is the one', 'album of the year, do not argue', 'the synths!!!', 'whoever mixed the low end, thank you', 'front row, worth the 9 hour line', 'she waved at me, i think', 'this got me through finals', 'this got me through the dmv', 'the outro, are you kidding', 'my mom likes it too, sorry', 'summer starts when this plays'];
+  const PRW = 480, PRH = 600, PRF = "Marcellus, 'Times New Roman', serif";   // the tapes' caption face: Eric asked for this one
+  function slayPrint(g, src, f) {
+    const W = PRW, H = PRH;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#dfeeec'; g.fillRect(0, 0, W, H);
+    if (src) {
+      try { g.filter = 'saturate(.78) contrast(1.06) brightness(1.1) blur(.7px)'; } catch (e) {}
+      g.drawImage(src, 0, 0, W, H); g.filter = 'none'; g.fillStyle = 'rgba(205,238,236,.13)'; g.fillRect(0, 0, W, H);
+    } else {
+      const b = g.createLinearGradient(0, 0, 0, H); b.addColorStop(0, '#e6f3f1'); b.addColorStop(1, '#cfe2df'); g.fillStyle = b; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#9fb3b1'; g.beginPath(); g.ellipse(W / 2, 232, 98, 128, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(8, H + 4); g.bezierCurveTo(14, 470, 70, 430, 168, 408); g.bezierCurveTo(196, 400, 200, 384, 198, 350); g.lineTo(W - 198, 350); g.bezierCurveTo(W - 200, 384, W - 196, 400, W - 168, 408); g.bezierCurveTo(W - 70, 430, W - 14, 470, W - 8, H + 4); g.closePath(); g.fill();
+    }
+    g.fillStyle = 'rgba(0,0,0,.035)'; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
+    g.fillStyle = 'rgba(10,10,12,.9)'; g.fillRect(0, 0, W, 4); g.fillRect(W - 9, 0, 9, 9);
+    const x = 32, lh = 39, lines = []; g.font = `29px ${PRF}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.lineJoin = 'round';
+    if (f.name) lines.push(f.name.toUpperCase()); if (f.age) lines.push('Age: ' + f.age); if (f.job) lines.push(f.job);
+    if (f.likes) { let l = ''; const out = []; for (const w of ('Interests: ' + f.likes).split(' ')) { const t = l ? l + ' ' + w : w; if (l && g.measureText(t).width > W - x - 22) { out.push(l); l = w; } else l = t; } out.push(l); if (out.length > 2) { out.length = 2; out[1] += '…'; } lines.push(...out); }
+    lines.forEach((l, i) => {
+      const y = H - 46 - (lines.length - 1 - i) * lh, mw = W - x - 14;
+      g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 5; g.strokeText(l, x + 2, y + 2.5, mw); g.strokeStyle = '#0c0c0e'; g.lineWidth = 4.5; g.strokeText(l, x, y, mw);
+      g.fillStyle = '#f7f7f2'; g.fillText(l, x, y, mw); g.strokeStyle = '#f7f7f2'; g.lineWidth = .9; g.strokeText(l, x, y, mw);
+    });
+    g.restore();
+  }
+  const SLAY = {
+    html: () => '',
+    face: null,
+    mount(pr, m) {
+      const r = rand('slaywall'), row = () => { let s = ''; while (s.length < 260) s += SLAY_WALL[Math.floor(r() * SLAY_WALL.length)] + '  $  '; return `<p>${s}</p>`; };
+      const rows = Math.ceil(pr.clientHeight / 24), wall = Array.from({ length: rows }, row).join('');
+      const box = stage(pr, m, `<div class="px"><div class="sy-wall" aria-hidden="true"><div>${wall}</div><div>${Array.from({ length: rows }, row).join('')}</div></div>
+        <div class="sy-page"><img class="sy-mark" src="images/mk/slayyyter-wordmark.webp" alt="Slayyyter"><p class="sy-sub">LO$T IN TRAN$LATION</p>
+          <div class="sy-shot"><canvas width="${PRW}" height="${PRH}"></canvas><i class="sy-tape"></i></div>
+          <h2>Make your dating profile</h2>
+          <div class="sy-a"><div class="sy-btns"><label class="sy-b">Take a selfie<input type="file" accept="image/*" capture="user" hidden></label><label class="sy-b ghost">Choose a photo<input type="file" accept="image/*" hidden></label></div></div>
+          <form class="sy-f" autocomplete="off"><input name="name" maxlength="14" placeholder="First name" aria-label="First name"><input name="age" inputmode="numeric" maxlength="3" placeholder="Age" aria-label="Age"><input name="job" maxlength="26" placeholder="Occupation" aria-label="Occupation"><input name="likes" maxlength="60" placeholder="Interests" aria-label="Interests" enterkeyhint="done">
+            <button type="submit" class="sy-b go">Print it</button></form>
+          <div class="sy-d"><div class="sy-btns"><button type="button" class="sy-b go" data-sy="save">Save the picture</button><button type="button" class="sy-b ghost" data-sy="again">Start over</button></div></div>
+          <p class="sy-msg" role="status">Your photo stays on this phone. 18 and over.</p>
+          <span class="pm-mock">MOCKUP · NOT OFFICIAL</span></div></div>`);
+      const $ = s => box.querySelector(s), shot = $('.sy-shot'), cv = shot.querySelector('canvas'), g = cv.getContext('2d'), form = $('.sy-f'), NOTE = $('.sy-msg').textContent;
+      const src = document.createElement('canvas'); src.width = PRW; src.height = PRH;
+      const clean = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
+      const E = form.elements, fields = () => ({ name: clean(E.namedItem('name').value, 14), age: clean(E.namedItem('age').value.replace(/\D/g, ''), 3), job: clean(E.namedItem('job').value, 26), likes: clean(E.namedItem('likes').value, 60) });
+      const say = t => { $('.sy-msg').textContent = t || NOTE; $('.sy-msg').classList.toggle('bad', !!t); };
+      let img = null, ox = 0, oy = 0, zoom = 1, raf = 0;
+      const EX = { name: 'You', age: '27', job: 'Pop star', likes: 'crying in the club' };
+      function paint() {
+        raf = 0; if (!m.alive) return;
+        if (img) {
+          const k = Math.max(PRW / img.width, PRH / img.height) * zoom, w = img.width * k, h = img.height * k;
+          ox = Math.max(-(w - PRW) / 2, Math.min((w - PRW) / 2, ox)); oy = Math.max(-(h - PRH) / 2, Math.min((h - PRH) / 2, oy));
+          const c = src.getContext('2d'); c.fillStyle = '#cfe2df'; c.fillRect(0, 0, PRW, PRH); c.drawImage(img, (PRW - w) / 2 + ox, (PRH - h) / 2 + oy, w, h);
+        }
+        slayPrint(g, img ? src : null, img ? fields() : EX);
+      }
+      const soon = () => { if (!raf) raf = requestAnimationFrame(paint); };
+      const step = s => { box.classList.remove('is-edit', 'is-done'); if (s) box.classList.add(s); $('h2').textContent = s === 'is-done' ? 'Somebody is going to call' : s ? 'Say something about yourself' : 'Make your dating profile'; say(''); };
+      async function take(file) {
+        if (!file) return;
+        try {
+          let im; try { im = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { im = await new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; }); }
+          if (!m.alive) return;
+          const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close();
+          img = c; zoom = 1; ox = oy = 0; step('is-edit'); paint(); buzz(14);
+        } catch (e) { say('That picture would not open. Try another one.'); }
+      }
+      box.querySelectorAll('input[type=file]').forEach(i => i.addEventListener('change', () => { take(i.files[0]); i.value = ''; }));
+      form.addEventListener('input', soon);
+      form.addEventListener('submit', e => {
+        e.preventDefault(); const f = fields();
+        if (!f.name) { say('Your first name goes on it.'); E.namedItem('name').focus({ preventScroll: true }); return; }
+        if (!f.age || +f.age < 18) { say(f.age ? 'Profiles are for people 18 and over.' : 'Put your age on it. 18 and over.'); E.namedItem('age').focus({ preventScroll: true }); return; }
+        if (document.activeElement) document.activeElement.blur(); paint(); step('is-done'); buzz(20);
+      });
+      // while you're framing it: one finger moves the picture, two make it bigger
+      const pts = new Map(); let gap = 0;
+      shot.addEventListener('pointerdown', e => { if (!box.classList.contains('is-edit')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; try { shot.setPointerCapture(e.pointerId); } catch (x) {} });
+      shot.addEventListener('pointermove', e => {
+        const p = pts.get(e.pointerId); if (!p) return; const k = PRW / (cv.getBoundingClientRect().width || PRW) / pts.size;
+        ox += (e.clientX - p[0]) * k; oy += (e.clientY - p[1]) * k; p[0] = e.clientX; p[1] = e.clientY;
+        if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom = Math.max(1, Math.min(3, zoom * d / gap)); gap = d; }
+        soon();
+      });
+      const up = e => { pts.delete(e.pointerId); gap = 0; }; shot.addEventListener('pointerup', up); shot.addEventListener('pointercancel', up);
+      $('[data-sy=again]').addEventListener('click', () => { img = null; form.reset(); step(''); paint(); });
+      $('[data-sy=save]').addEventListener('click', () => cv.toBlob(b => {
+        if (!b) return; const file = new File([b], 'my-dating-profile.jpg', { type: 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
+        const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+      }, 'image/jpeg', .9));
+      paint(); loadFont('29px Marcellus').then(soon);
+      m.stops.push(() => { cancelAnimationFrame(raf); img = null; });
+      pr.classList.add('pm-ready');
+    },
+  };
+
   /* ══ THE REGISTRY + lifecycle (mount 2 screens ahead, free 2 behind) ══ */
-  const MODS = { aero: AERO, burial: BURIAL, illenium: ILLENIUM, foo: FOO };
+  const MODS = { aero: AERO, burial: BURIAL, illenium: ILLENIUM, foo: FOO, marias: MARIAS, nina: NINA, top: TOP, rari: RARI, slay: SLAY };
   const IDS = Object.keys(MODS);
+  // the Marketing list in the feed picker (doomscroll.js), in this order
+  const NAMES = { slay: 'Slayyyter', nina: 'Nina Jirachi', top: 'Twenty One Pilots', rari: 'Sickboyrari', marias: 'The Marías', burial: 'Burial', aero: 'Aerosmith', illenium: 'Illenium', foo: 'Foo Fighters' };
   const LIVE = new Set();
   function mount(pr) {
     if (pr._pm || !pr.isConnected) return;
@@ -1126,7 +1906,13 @@ void main(){
       if (IO) IO.disconnect();
       LIVE.forEach(p => { if (!p.isConnected) unmount(p); });
       IOroot = sc;
-      IO = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? mount : unmount)(e.target)), { root: sc, rootMargin: '200% 0px' });
+      /* built only once the feed is still (12-26): a fast run of swipes used to build and tear
+         down every promo it passed (WebGL, shaders, painted posters) */
+      const near = new Set(); let calm = 0;
+      const build = () => { if (IOroot !== sc) return; const p = [...near].find(x => !x._pm && x.isConnected); if (!p) return; mount(p); calm = setTimeout(build, 60); };
+      const later = () => { clearTimeout(calm); calm = setTimeout(build, 180); };
+      sc.addEventListener('scroll', () => { if (near.size) later(); }, { passive: true });
+      IO = new IntersectionObserver(es => es.forEach(e => { const p = e.target; if (e.isIntersecting) { near.add(p); later(); } else { near.delete(p); unmount(p); } }), { root: sc, rootMargin: '200% 0px' });
     }
     IO.observe(pr);
   }
@@ -1138,7 +1924,7 @@ void main(){
     mod.face(W, H).then(c => { if (el.isConnected) { el.innerHTML = ''; el.appendChild(c); } });
   }
   // a shuffled bag, never the same one twice in a row
-  let BAG = [], LAST = null;
+  let BAG = ['nina', 'top', 'rari', 'slay'], LAST = null;   // the newest ones come first after a load
   function pick() {
     if (!BAG.length) { BAG = IDS.slice().sort(() => Math.random() - .5); if (BAG[0] === LAST && BAG.length > 1) BAG.push(BAG.shift()); }
     return (LAST = BAG.shift());
@@ -1147,7 +1933,7 @@ void main(){
   // warm the faces' fonts early so the first paint is right
   ['400 15px "Michroma"', '400 40px "Anton"', '500 40px "Barlow Condensed"'].forEach(loadFont);
   window.SDPromo = {
-    ids: IDS, pick, html, observe, face,
+    ids: IDS, names: NAMES, pick, html, observe, face,
     focus(el) { el.classList.add('pm-focus'); },
     blur() { document.querySelectorAll('.ds-promo.pm-focus').forEach(x => x.classList.remove('pm-focus')); },
   };

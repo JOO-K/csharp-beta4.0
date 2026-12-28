@@ -654,7 +654,7 @@ html.sd-bigphone .ds-rbtn.ds-orbit svg { width: 31.5px; height: 31.5px; }
   background: #2a2a2e center / cover no-repeat; box-shadow: 0 2px 7px rgba(0,0,0,.5);
 }
 .ds-fr-face + .ds-fr-face { margin-top: -10px; }
-.ds-fr-more { background: #34343c; color: #fff; font: 700 12px/30px var(--font-main); text-align: center; letter-spacing: -.02em; }
+.ds-fr-more { background: color-mix(in srgb, color-mix(in srgb, var(--ds-accent, #6b6b78) 62%, var(--ds-base, #16161c)) 78%, #000); color: #fff; font: 700 12px/30px var(--font-main); text-align: center; letter-spacing: -.02em; }
 
 /* QUICK REVIEW, under them (12-26): a rail icon, sized like the rail's; the padding is for the finger */
 .ds-rbtn.ds-qrev { z-index: 2; padding: 10px; -webkit-tap-highlight-color: transparent; }
@@ -950,3 +950,9 @@ html.sd-reduce-motion .ds-rain, html.sd-reduce-motion .ds-bg { transition: none;
   font-family: var(--font-main); font-size: 58px; font-weight: 700; font-variation-settings: normal; font-stretch: normal;
   line-height: .9; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
 }
+
+/* put away: a card more than 1.6 screens from the one you're on (doomscroll.js nearObs) */
+.ds-card.is-far > * { display: none !important; }
+/* the album colour used to FADE on the screen under the feed (app.css: --v3-accent .55s), and an
+   inherited colour that fades restyles every element on every frame. Under Swipe it just changes. */
+.s-home-v3.ds-host { transition: background-color .4s ease; }

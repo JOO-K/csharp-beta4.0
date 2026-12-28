@@ -601,6 +601,8 @@
 
   /* ── the album on screen ──────────────────────────────────────────────────── */
   const small = u => String(u || '').replace(/\/\d+x\d+-/, '/250x250-');   // it ends up a blur anyway
+  // on the glass's own page only while there is glass: set on every swipe it restyled the whole feed (12-26)
+  function paintTint() { if (fx && root && tint) { root.style.setProperty('--rn-acc', tint.acc); root.style.setProperty('--rn-base', tint.base); } }
   function album(a) {
     now = a || now;
     if (!root || !now) return;
@@ -608,7 +610,7 @@
     if (typeof computeAlbumColors === 'function') computeAlbumColors(mine.image).then(c => {
       if (!c || now !== mine || !root) return;
       tint = { acc: c.accent, base: c.box1color };
-      root.style.setProperty('--rn-acc', tint.acc); root.style.setProperty('--rn-base', tint.base);
+      paintTint();
       if (fx) { fx.options.mistColor = mistOf(); if (!sceneOn()) crossfade(); }
     });
     if (!fx || sceneOn() || url === coverUrl) return;
@@ -648,7 +650,7 @@
       await made.renderer.loadAssets();
     } catch (er) { console.warn('raindrop-fx', er); kill(made, g); if (glass === g) glass = null; return; }
     if (my !== tok) { kill(made, g); return; }   // closed or switched off while it was loading
-    fx = made;
+    fx = made; paintTint();
     g.addEventListener('webglcontextlost', () => { if (glass !== g) return; const r = root; unmount(); setTimeout(() => { if (r.isConnected && !root) mount(r); }, 600); });   // iOS drops it after a long time away
     el.classList.add('has-rain');
     fogNow(); album(); loop(); fadeIn();

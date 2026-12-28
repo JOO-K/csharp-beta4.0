@@ -93,6 +93,27 @@
 > by `pageY`; the Figma specimen in this view is laid out page → component →
 > part. Sweep also opens the album page and the artist page.
 
+> **FAST SWIPING (12-26, beta)** — cards over 1.6 screens away are `.is-far` (insides display:none, DS.nearObs);
+> song lookup, the screen's recolour and promo mounting wait until the feed is still. Don't add per-swipe work
+> that touches every card.
+>
+> **PROMO: THE MARÍAS (12-26, beta)** — promos.js `MARIAS`: the website's pond (WATER)
+> in Swipe. A finger stirs it (rings, lily pads pushed); stirring fills `want` = the weather
+> (drops → rain → lightning), which clears when left alone. Card stays pan-y. Time-based (`step`),
+> NO Hydra: its echo is redone on the 2D canvas (multiply + lighter); Hydra lagged. Reeds = sprites. First promo in the bag after a load.
+> **PROMOS: THE LIGHT FOUR (12-26, beta)** — promos.js `NINA` `TOP` `RARI` `SLAY` (css: end of promos.css). Eric's bar =
+> the website's plain Slayyyter phone page: no WebGL, no per-frame work unless something moves. `html()` is empty; `stage()`
+> writes the markup at mount and clears it at unmount, state classes sit on `.px`. All first in the bag after a load.
+> NINA = rub or tap the dithered picture until it decodes, then heart + track list (left out: rhythm game, mycelium).
+> TOP = tap opens the wings (the website's `featherPath` / `tracts` as is; each feather drawn once). RARI = the Night Count as
+> six stills (`images/mk/rari-*.webp`, shot from exp/rari made upright) with its real talk + trust engine; the rat is left out
+> (its questions state facts about him). SLAY = photo → dating-tape print; THE PHOTO STAYS ON THE PHONE (no upload), 18+,
+> and the website's twelve taped photos are not used (rights unknown).
+> Same day: `prune()` no longer removes cards above a promo (page jumped); i18n.js Hangul faces are one per weight
+> (a single 45-920 range made Chrome drop bold DM Sans).
+> **Marketing** (feed picker, under Artist promos) lists every promo by artist (`SDPromo.names`; add new ones there): `tryPromo(id)` in
+> doomscroll.js puts it after the page you're on and swipes to it, with the Artist promos switch on or off.
+>
 > **ARTIST PROMOS IN SWIPE (2026-12-10, experimental)** — `promos.js` + `promos.css`
 > (load before doomscroll.js). The website portal's five marketing themes
 > (spindeck_website_proto web/themes.js: twenty one pilots Paper Wings, The Marías
