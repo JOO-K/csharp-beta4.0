@@ -35,7 +35,7 @@ const short = n => n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace('.0', '
 /* THE LOADER: both files are read as streams, so the bar is the bytes that have
    really arrived. On GitHub Pages the length header is the zipped size, so the
    map's own size is taken from SIZE there (close enough; the bar never passes 100). */
-const SIZE = { 'algo-map.json': 1498310, 'images/algo-covers.webp': 2450736 }, bytes = {};
+const SIZE = { 'algo-moods.txt': 26005, 'algo-vibes.json': 25411, 'algo-map.json': 1498310, 'images/algo-covers.webp': 2450736 }, bytes = {};
 function loadBar(what) {
   let got = 0, all = 0; for (const k in SIZE) { got += Math.min((bytes[k] || {}).got || 0, (bytes[k] || {}).all || SIZE[k]); all += (bytes[k] || {}).all || SIZE[k]; }
   const p = Math.min(1, got / all);
@@ -49,10 +49,10 @@ async function load(name) {
   b.got = b.all; b.end = true; loadBar();
   return new Blob(parts);
 }
-let map, sheetUrl;
+let map, sheetUrl, vibes, moodText;
 try {
-  const [m, c] = await Promise.all([load('algo-map.json'), load('images/algo-covers.webp')]);
-  map = JSON.parse(await m.text()); sheetUrl = URL.createObjectURL(c);
+  const [m, c, v, d] = await Promise.all([load('algo-map.json'), load('images/algo-covers.webp'), load('algo-vibes.json'), load('algo-moods.txt')]);
+  map = JSON.parse(await m.text()); vibes = JSON.parse(await v.text()); moodText = (await d.text()).replace(/\r/g, ''); sheetUrl = URL.createObjectURL(c);
 } catch (e) { $('#load p').textContent = 'The map didn’t load.'; $('#load-what').textContent = 'Refresh the page to try again.'; throw e; }
 const K = SDAlgo.create(map), { A, L } = K;
 
@@ -64,7 +64,7 @@ const PEOPLE = [
   { id: 'eric', name: 'Eric', at: 'ericd' },
   { id: 'kpop', name: 'Kpopper', at: 'kpopper.wav' }, { id: 'oldies', name: 'Hank', at: 'hank_onvinyl' }, { id: 'hyperpop', name: '16yearold', at: 'n1ghtcore16' },
 ];
-const S = { who: 'eric', name: 'Eric', person: { artists: [], via: [] }, mode: 'today', only: false, path: false, group: 1, mixed: true, focus: -1, sub: -1, seed: 7, colour: 0, sp: null, lists: {} };
+const S = { who: 'eric', name: 'Eric', person: { artists: [], via: [] }, mode: 'today', only: false, path: false, group: 1, mixed: true, focus: -1, sub: -1, seed: 7, colour: 0, pick: null, scope: null, sp: null, lists: {} };
 function known(id) {
   const artists = [], via = [];
   (map.tastes[id] || []).forEach(([dzId, name], i) => {
@@ -369,7 +369,9 @@ function fill(o) {                                                            //
   o.at = L.map((a, i) => { const s = o.s[SUB_OF[i]], b = BASE.s[SUB_OF[i]], q = s[3] / b[3]; return [0, 1, 2].map(k => s[k] + (map.place[i][k] - b[k]) * q); });
   o.sc = Float32Array.from(L, (a, i) => Math.max(.5, Math.min(1.5, o.s[SUB_OF[i]][3] / BASE.s[SUB_OF[i]][3]))); o.side = Float32Array.from(L, a => map.subs[a.artist.sub].g); o.q = none(); o.body = SUB_OF; return o;
 }
-const shapeOf = p => { let o; if (S.mixed) o = shapeMixed(p); else { links = []; o = fill(shapeApart(p)); } if (S.focus < 0 || (S.sub >= 0 && !o.body.includes(S.sub))) S.sub = -1; return S.focus < 0 ? o : focusShape(o, S.focus, p, S.sub); };
+const shapeOf = p => { let o; if (S.mixed) o = shapeMixed(p); else { links = []; o = fill(shapeApart(p)); } o.m[V] = [0, 0, 0, 1];
+  if (S.scope && S.focus === V) o.body = L.map(a => S.scope.has(a) ? a.artist.sub : -1); else if (S.scope && S.sub === PICKED) o.body = L.map((a, i) => S.scope.has(a) ? PICKED : o.body[i]);
+  if (S.focus < 0 || (S.sub >= 0 && !o.body.includes(S.sub))) S.sub = -1; return S.focus < 0 ? o : focusShape(o, S.focus, p, S.sub); };
 /* ONE GENRE, OPENED UP (Eric 12-29: metaballs, then "it feels a bit flat … an axis of
    temperament like one of those political axis charts but 3d"). A mood compass:
      left-right  dark  -> bright        up  calm -> intense        depth  acoustic -> electronic
@@ -397,33 +399,105 @@ Rock: Garage rock 6 8 2, Glam rock 8 7 2, Hard rock 5 9 2, J-rock 7 8 3, Psyched
 Soundtrack: Ambient score 4 1 7, Anime 7 6 5, Film score 4 4 1, Horror score 0 5 5, Orchestral 5 5 0, Synth score 3 4 9, Video game 6 5 6
 World: Bossa nova 7 2 0`.split('\n').forEach(l => { const [g, r] = l.split(': '); r.split(', ').forEach(x => { const w = x.split(' '), v = w.splice(-3).map(Number); MOOD[g + '|' + w.join(' ')] = v; }); });
 const moodOf = map.subs.map(x => MOOD[map.mains[x.g].name + '|' + x.name] || [5, 5, 5]);
-const moodA = A.map(a => { const m = moodOf[a.sub], x = SEC[a.n]; return x ? m.map((v, k) => v * (1 - x.s) + moodOf[x.sub][k] * x.s) : m; });
+/* EVERY ALBUM'S OWN MOOD (Eric 12-29: Yeezus read bright, Gesaffelstein calm and acoustic: a
+   record only had its sub-genre's mood, blurred toward related artists). algo-moods.txt =
+   ~900 artists and the records unlike the rest, by hand. Nobody rated: half the sub-genre's,
+   half the rated artists they share fans with; a rating is never blurred. */
+const rated = new Map(), OWN_MOOD = {}, ratedAlb = new Set();
+moodText.split('\n').forEach(l => { if (l[0] !== '#') l.trim().split('; ').forEach(e => { const m = e.match(/^(.+) (\d+) (\d+) (\d+)$/); if (!m) return; const v = m.slice(2).map(Number), [a, t] = m[1].split(' > '); if (a[0] === '~') OWN_MOOD[a.slice(1).toLowerCase()] = v; else { const x = K.find(a); if (!x) return; if (!t) rated.set(x.n, v); else (x.moods = x.moods || []).push([t.toLowerCase(), v]); } }); });
+const moodA = (() => {
+  const base = A.map(a => { const m = moodOf[a.sub], x = SEC[a.n]; return x ? m.map((v, k) => v * (1 - x.s) + moodOf[x.sub][k] * x.s) : m; });
+  let out = base.map((m, i) => rated.get(i) || null);
+  for (const [need, pull] of [[1, .5], [1, .35]]) { const was = out; out = was.map((m, i) => { if (m) return m; const N = [...K.N[i]].filter(j => was[j]); return N.length < need ? null : base[i].map((v, k) => v * (1 - pull) + pull * N.reduce((t, j) => t + was[j][k], 0) / N.length); }); }
+  return out.map((m, i) => m || base[i]);
+})();
+const moodL = L.map(a => { const l = a.artist.moods, t = a.title.toLowerCase(), hit = l && l.filter(x => t === x[0] || (t.startsWith(x[0]) && !/[\p{L}\p{N}]/u.test(t[x[0].length] || ''))).sort((p, q) => q[0].length - p[0].length)[0]; if (!hit) return moodA[a.artist.n]; ratedAlb.add(a.n); return hit[1]; });
 const KIN = .5, TINY = .42;
-const OUT = [1.2, 1.14, 1.1, .9, .85, .9], FAR = 1.6;                          // how far the axes run: x the balls' own reach, and at least x the whole shape
+const OUT = 1.22, WIDE = 1.02;                                      // how far the axes run past the middle: x the balls' own reach that way, and at least x the whole shape (Eric 12-29: longer, outside, and never moving)
 /* ONE SUB-GENRE OPEN (Eric 12-29; S.sub = its body): the same compass and balls one step
    further in. A ball = an artist: theirs first (most played), then the best known, LEADS at
-   most; everyone else sits in the ball of the one they share most fans with. Nobody rates
-   artists by hand, so an artist's mood = the sub-genre's, pulled toward the artists their
-   fans also like (moodF): an estimate, good for "darker than the one next to it". */
-const LEADS = 20, OWN = 13;
-let moodF = null;
+   most; everyone else sits in the ball of the one they share most fans with. Moods = moodA / moodL. */
+const LEADS = 20, OWN = 13, ALONE = 4;
+/* WHAT A VIBE IS (Eric 12-29: "prototype how u would do vibe"). A place on the mood compass
+   (dark-bright, calm-intense, acoustic-electronic, 0-10, by hand like MOOD), whatever the
+   genre, and the artists on Deezer's playlist for it (algo-vibes.json) on top.
+   @ = only these genres or sub-genres · #from-to = only those years · ! = a sound the map can't
+   judge by mood (reggaeton, gospel): the playlist's artists only · x = never (Christmas needs
+   Christmas records). Under MIN artists = the phone keeps its usual Deezer list. */
+const SCORES = ['Chill', 'Late night', 'Rainy day', 'Studying'];                // film, game and anime scores fit these; elsewhere only if they're on the playlist
+const VIBE = {}, MIN = 8, REACH = 3, PICKED = 9999, V = map.mains.length;      // S.sub = PICKED: a picked sub-genre as one body; S.focus = V: a vibe, all genres
+`Chill 6 2 5: Lo-fi 5 1 6 @Hip-Hop|Lo-fi hip-hop;Indie|Lo-fi, Sunset soul 7 2 4 @R&B, Bedroom pop 6 2 5 @Indie;Pop, Slow R&B 5 2 6 @R&B, Bedroom electronic 5 2 8 @Electronic, Ambient 4 1 7 @Electronic;Experimental;Soundtrack|Ambient score, Tropical house 8 4 8 !, Bossa nova 7 2 0 @World|Bossa nova;Jazz, Dreamy 5 3 6
+Late night 3 3 7: Cozy 5 1 4, Grime 2 7 8 !, Night drive 3 5 9, After hours 3 5 8, Slow jams 5 2 5 @R&B, Smoky jazz 3 2 1 @Jazz, Techno 2 7 10 @Electronic|Techno;Electronic|Electro, Trip-hop 2 3 7 @Electronic|Trip-hop;Electronic|Downtempo, Dubstep 2 8 10 @Electronic|Dubstep, Falling asleep 5 0 4
+Gym 5 9 8: Rap 3 9 8 @Hip-Hop, Rock 5 9 2 @Rock;Metal;Punk;Alternative, Metal 2 10 3 @Metal;Rock|Hard rock, Phonk 1 9 9 !, Hardstyle 5 10 10 !, Boxing 4 9 6, Running 7 8 8, Yoga 6 1 4
+House party 8 8 8: Hip-hop 6 7 7 @Hip-Hop, House 7 7 10 @Electronic, Disco 9 8 5 @R&B|Disco;R&B|Boogie;R&B|Funk, 2000s 8 8 7 #2000-2009, Pop 9 8 8 @Pop, Reggaeton 7 8 8 !, Afrobeats 8 7 7 !, Dancehall 7 8 8 !, Indie 7 7 5 @Indie;Alternative, Hyperpop 8 9 10 @Electronic|Hyperpop
+Christmas party 8 5 3 x: Pop 8 5 3 x, Jazz 8 5 3 x, Soul 8 5 3 x, Hip-hop 8 5 3 x, Rock 8 5 3 x, Metal 8 5 3 x, Folk 8 5 3 x, Quiet piano 8 5 3 x
+Road trip 7 6 4: Classic rock 7 7 2 @Rock #1960-1989, Singalong 8 7 5, Country 6 4 1 @Country, Hip-hop 6 6 6 @Hip-Hop, Desert rock 5 6 2 !, Synthwave 5 6 9 @Electronic|Synthpop;Electronic|Electro;Soundtrack|Synth score, California 8 5 3
+Rainy day 3 2 3: Jazz 4 2 1 @Jazz, Folk 4 2 1 @Folk;Indie|Indie Folk, Shoegaze 4 6 5 @Alternative|Shoegaze;Alternative|Dream pop, Trip-hop 2 3 7 @Electronic|Trip-hop;Electronic|Downtempo, Piano 4 1 1 @Classical;Jazz;Soundtrack, Blues 3 4 1 !, Sad covers 2 2 2 !
+Heartbreak 2 3 4: Crying 1 2 3, Angry 2 8 5, Over it 5 6 6, Dancing it off 7 8 9, R&B 3 3 6 @R&B, Rap 3 5 7 @Hip-Hop, Indie 3 3 3 @Indie;Alternative, Emo 3 7 2 @Alternative|Emo;Punk|Pop punk, Country 4 3 1 @Country
+Studying 5 2 5: Lo-fi 5 1 6 @Hip-Hop|Lo-fi hip-hop;Indie|Lo-fi, Piano 5 1 0 @Classical;Jazz;Soundtrack, Classical 5 2 0 @Classical;Soundtrack|Orchestral, Jazz 5 2 1 @Jazz, Electronic 5 3 8 @Electronic, Downtempo 5 2 7 @Electronic|Downtempo;Electronic|Trip-hop, Video games 6 4 6 @Soundtrack|Video game
+Coffee shop 7 3 2: Jazz 6 3 1 @Jazz, Acoustic 6 2 0 @Folk;Indie|Indie Folk, Bossa nova 7 2 0 @World|Bossa nova;Jazz, Soul 7 4 1 @R&B, Lo-fi 5 1 6 @Hip-Hop|Lo-fi hip-hop;Indie|Lo-fi, French 6 3 2 !
+Dinner with friends 7 3 2: Jazz lounge 7 2 2 @Jazz, Soul 7 4 2 @R&B, Italian 7 4 1 !, Bossa nova 7 2 0 @World|Bossa nova;Jazz, Crooners 7 3 0 !, Cocktails 7 4 3, Indie disco 8 7 7 @Indie;Electronic|Synthpop;Alternative
+Summer 9 7 6: Pool party 9 7 8, Barbecue 8 6 4, Surf bar 8 5 2, Ibiza 8 7 10 @Electronic, Afrobeats 8 7 7 !, Indie 8 6 4 @Indie;Alternative, Rock 8 7 3 @Rock;Alternative, Country 7 5 2 @Country, Throwbacks 8 6 4 #1960-1999
+Feel good 9 6 5: Soul 8 5 1 @R&B, Funk 8 7 3 @R&B|Funk;R&B|Disco;R&B|Boogie, Pop 9 7 7 @Pop, Indie 8 6 4 @Indie;Alternative, 80s 8 7 7 #1980-1989, 2000s 8 7 7 #2000-2009, K-pop 8 8 8 @Pop|K-Pop, Gospel 8 6 1 !, Morning 8 4 3`.split('\n').forEach(l => {
+  const at = l.indexOf(': '), read = t => { const m = t.match(/^(.+?) (\d+) (\d+) (\d+)(?: @(.+?))?(?: #(\d+)-(\d+))?(?: ([!x]))?$/); return [m[1], { mood: [+m[2], +m[3], +m[4]], only: m[5] ? m[5].split(';') : null, years: m[6] ? [+m[6], +m[7]] : null, list: m[8] === '!', never: m[8] === 'x' }]; }, [w, o] = read(l.slice(0, at));
+  VIBE[w + '|'] = o; l.slice(at + 2).split(', ').forEach(t => { const [s, q] = read(t); VIBE[w + '|' + s] = q; });
+});
+/* what a pick on the phone takes in: fit = per album, 0 out .. 1 right in it.
+   TOO FEW ON THE MAP (Eric 12-29: "if i choose classical u can give me recommended as well as
+   classical plus genres i like, associated but trying to be near"): `wide` = what there is
+   (core) plus the NEAR_N artists nearest it, by mood, shared fans, related genres and how much
+   this person plays that genre. The phone also mixes in Deezer's own list for it (`real`). */
+const ENOUGH_G = 25, ENOUGH_ALL = 60, NEAR_N = 140;
+const meanMood = l => [0, 1, 2].map(k => l.reduce((t, a) => t + moodL[a.n][k], 0) / l.length);
+function scopeOf(p) {
+  const fit = new Float64Array(L.length), seeds = new Set(((vibes[p.w + '|' + p.sub] || {}).a || []).map(id => K.byId.get(id)).filter(Boolean).map(a => a.n));
+  const label = p.sub || p.w, own = a => [map.subs[a.sub], ...(SEC[a.n] ? [map.subs[SEC[a.n].sub]] : [])], v = p.tab === 'Vibe' ? VIBE[p.w + '|' + p.sub] || { mood: [5, 5, 5], list: true } : null;
+  if (v) {
+    const score = SCORES.includes(p.w), isIt = A.map(a => { const o = own(a); if (!v.only) return score || map.mains[o[0].g].name !== 'Soundtrack' ? 1 : 0; const i = o.findIndex(s => { const g = map.mains[s.g].name; return v.only.includes(g) || v.only.includes(g + '|' + s.name); }); return i < 0 ? 0 : i ? .5 : 1; });
+    if (!v.never) L.forEach(a => { if (v.years && !(a.year >= v.years[0] && a.year <= v.years[1])) return; const i = a.artist.n, near = Math.exp(-((dist(moodL[a.n], v.mood) / REACH) ** 2)); fit[a.n] = seeds.has(i) ? .45 + .55 * near : v.list || !isIt[i] ? 0 : v.only ? (.4 + .6 * near) * isIt[i] : near > .37 ? near : 0; });
+  } else {
+    const same = s => s.name.toLowerCase() === p.sub.toLowerCase(), here = s => map.mains[s.g].name === p.w, ball = p.sub && map.subs.some(s => same(s) && here(s)), other = p.sub && !ball && map.subs.some(same);
+    A.forEach(a => { const o = own(a), i = o.findIndex(s => p.sub ? same(s) && (other || here(s)) : here(s)), f = i >= 0 ? i ? .6 : 1 : p.sub && !ball && !other && seeds.has(a.n) ? 1 : 0; if (f) a.albums.forEach(x => { fit[x.n] = f; }); });
+  }
+  const inn = () => L.filter(a => fit[a.n] > 0), artists = l => new Set(l.map(a => a.artist.n)), core = inn(), coreWho = artists(core), isCore = new Set(core), wide = coreWho.size < (v ? MIN : p.sub ? ENOUGH_G : ENOUGH_ALL);
+  const mood = v ? v.mood : (p.sub && coreWho.size < MIN && OWN_MOOD[p.sub.toLowerCase()]) || (core.length ? meanMood(core) : [5, 5, 5]);
+  if (wide) {
+    const home = map.mains.findIndex(m => m.name === p.w), kin = home < 0 ? [] : map.mains[home].near, plays = map.mains.map(() => 0); S.person.artists.forEach(x => { plays[map.subs[x.a.sub].g] += x.w; }); const most = Math.max(1e-9, ...plays), hub = new Set([...coreWho, ...seeds]);
+    const top = A.map(a => {
+      if (coreWho.has(a.n)) return null; const g = map.subs[a.sub].g, k = kin.indexOf(map.mains[g].name), tied = [...K.N[a.n]].some(j => hub.has(j)) ? .3 : 0, base = (g === home ? .3 : k >= 0 ? .25 - .05 * k : 0) + tied + .35 * Math.sqrt(plays[g] / most);
+      const l = a.albums.map(x => [Math.exp(-((dist(moodL[x.n], mood) / REACH) ** 2)), x]).filter(x => x[0] > .22 || tied); return l.length ? { l, v: base + .7 * Math.max(...l.map(x => x[0])) } : null;
+    }).filter(Boolean).sort((x, y) => y.v - x.v).slice(0, NEAR_N), hi = top.length ? top[0].v : 1;
+    top.forEach(t => t.l.forEach(([near, x]) => { fit[x.n] = .3 + .35 * t.v / hi + .2 * near; }));
+  }
+  if (v || wide) {                                                    // the 22 sub-genres it draws most from: more balls than that can't be read
+    const by = new Map(); L.forEach(a => { if (fit[a.n]) by.set(a.artist.sub, (by.get(a.artist.sub) || 0) + fit[a.n] * (wide && isCore.has(a) ? 50 : 1)); });
+    const keep = new Set([...by].sort((x, y) => y[1] - x[1]).slice(0, 22).map(x => x[0])); L.forEach(a => { if (!keep.has(a.artist.sub)) fit[a.n] = 0; });
+  }
+  const albums = inn(), who = artists(albums); if (!who.size) return null;
+  return { fit, has: a => fit[a.n] > 0, albums, who, seeds: new Set([...seeds].filter(i => who.has(i))), label, vibe: v, mood, wide, isCore, coreWho: artists(albums.filter(a => isCore.has(a))), real: wide };
+}
+const moodWords = m => { const w = m.map((x, k) => [Math.abs(x - 5), AXES[k][x > 5 ? 1 : 0].toLowerCase()]).filter(x => x[0] >= 1.5).sort((a, b) => b[0] - a[0]).map(x => x[1]); return w.length ? w.join(', ') : 'in the middle of everything'; };
+const scoped = a => S.focus === V && S.scope ? S.scope.has(a) : true;
 function leadsOf(o, sub, w) {
-  if (!moodF) { moodF = moodA; for (let t = 0; t < 2; t++) moodF = moodF.map((m, i) => { const N = [...K.N[i]]; return N.length ? m.map((v, k) => v * .5 + .5 * N.reduce((s, j) => s + moodF[j][k], 0) / N.length) : m; }); }
   const n = new Map(); L.forEach((a, i) => { if (o.body[i] === sub) n.set(a.artist.n, (n.get(a.artist.n) || 0) + 1); });
   const all = [...n.keys()].sort((a, b) => w[b] - w[a] || A[b].fans - A[a].fans || a - b), own = all.filter(a => w[a] > 0).slice(0, OWN), famed = all.filter(a => !own.includes(a)).sort((a, b) => A[b].fans - A[a].fans || a - b);
-  const lead = [...own, ...famed].slice(0, LEADS), inside = new Map(lead.map(a => [a, { b: a, lead: A[a], w: 0, n: 0, h: -1, arts: new Set(), mood: moodF[a] }]));
+  const lead = [...own, ...famed].slice(0, LEADS), inside = new Map(lead.map(a => [a, { b: a, lead: A[a], w: 0, n: 0, h: -1, arts: new Set(), mood: moodA[a] }]));
   all.forEach(a => {
     let to = a;
-    if (!inside.has(a)) { const mine = new Set(K.N[a]); let best = -1e9; lead.forEach(l => { const T = [...K.N[l]], s = (mine.has(l) ? 3 : 0) + T.filter(x => mine.has(x)).length / Math.sqrt((T.length + 1) * (mine.size + 1)) * 4 - dist(moodF[a], moodF[l]) * .2; if (s > best) { best = s; to = l; } }); }
+    if (!inside.has(a)) { const mine = new Set(K.N[a]); let best = -1e9; lead.forEach(l => { const T = [...K.N[l]], s = (mine.has(l) ? 3 : 0) + T.filter(x => mine.has(x)).length / Math.sqrt((T.length + 1) * (mine.size + 1)) * 4 - dist(moodA[a], moodA[l]) * .2; if (s > best) { best = s; to = l; } }); }
     const x = inside.get(to); x.arts.add(a); x.n += n.get(a); x.w += w[a];
   });
+  // a record far from the artist's others (Yeezus) stands on its own, tied to them
+  const odd = L.filter((a, i) => o.body[i] === sub && ratedAlb.has(i) && inside.has(a.artist.n) && n.get(a.artist.n) > 1).map(a => { const l = a.artist.albums.filter(x => x !== a), m = meanMood(l); return [dist(moodL[a.n], m), a]; }).filter(x => x[0] >= ALONE).sort((x, y) => y[0] - x[0]);
+  const out = new Map(); odd.forEach(([, a]) => { const x = inside.get(a.artist.n), had = out.get(a.artist.n) || 0; if (inside.size >= LEADS + 8 || had >= 3 || x.n < 2 || had + 1 >= n.get(a.artist.n)) return; out.set(a.artist.n, had + 1); const w1 = w[a.artist.n] / n.get(a.artist.n); x.n--; x.w -= w1; inside.set('L' + a.n, { b: 'L' + a.n, alb: a.n, of: a.artist.n, lead: { name: a.title.replace(/ [([].*$/, '') }, w: w1, n: 1, h: -1, arts: new Set(), mood: moodL[a.n] }); });
+  out.forEach((k, i) => { inside.get(i).mood = meanMood(A[i].albums.filter(x => !inside.has('L' + x.n))); });
   return inside;
 }
 function focusShape(o, g, person, sub = -1) {
   let inside = new Map(); const w = new Float64Array(A.length);
   person.artists.forEach(x => { w[x.a.n] += x.w; }); person.via.forEach(v => v.near.forEach(a => { w[a.n] += v.w / v.near.length; }));
   if (sub >= 0) inside = leadsOf(o, sub, w);
-  else L.forEach((a, i) => { const m = map.subs[a.artist.sub].g, h = o.side[i]; if (m !== g && h !== g) return; const b = o.body[i]; if (!inside.has(b)) inside.set(b, { b, w: 0, n: 0, h: -1, arts: new Set() }); const x = inside.get(b); x.n++; if (!x.arts.has(a.artist.n)) { x.arts.add(a.artist.n); x.w += w[a.artist.n]; } if (m !== h) x.h = m === g ? h : m; });
+  else L.forEach((a, i) => { const m = map.subs[a.artist.sub].g, h = g === V ? m : o.side[i]; if (g === V ? o.body[i] < 0 : m !== g && h !== g) return; const b = o.body[i]; if (!inside.has(b)) inside.set(b, { b, w: 0, n: 0, h: -1, arts: new Set() }); const x = inside.get(b); x.n++; if (!x.arts.has(a.artist.n)) { x.arts.add(a.artist.n); x.w += w[a.artist.n]; } if (m !== h) x.h = m === g ? h : m; });
   const B = [...inside.values()], n = B.length, all = B.reduce((t, x) => t + x.w, 0), alb = B.reduce((t, x) => t + x.n, 0), at = new Map();
   B.forEach((x, i) => { x.part = all ? x.w / all : 0; x.v = all ? .12 * x.n / alb + .88 * x.part : x.n / alb; x.arts.forEach(a => at.set(a, i)); });
   const top = Math.cbrt(Math.max(...B.map(x => x.v))); B.forEach(x => { x.r = Math.max(TINY, Math.cbrt(x.v) / top); });
@@ -432,9 +506,11 @@ function focusShape(o, g, person, sub = -1) {
   const near = rel.map(l => l.map(v => Math.sqrt(v / most)));
   // each one's closest relative always counts, so nobody floats loose without reason
   const kin = near.map((l, i) => l.map((v, j) => v >= KIN || (v > .25 && (v === Math.max(...l) || v === Math.max(...near[j])))));
-  // the compass: where each ball's artists average, stretched to fill the room this genre has
+  B.forEach((x, i) => { if (x.alb === undefined) return; const j = at.get(x.of); if (j !== undefined) kin[i][j] = kin[j][i] = true; });
+  // the compass: where each ball's artists average, stretched to fill the room this genre has,
+  // but round a middle pulled toward neutral: in a genre where everyone is intense nobody sits at Calm (Gesaffelstein in Techno, Eric 12-29)
   if (sub < 0) B.forEach(x => { const l = x.b < NS ? null : [...x.arts]; x.mood = l ? [0, 1, 2].map(k => l.reduce((t, i) => t + moodA[i][k], 0) / l.length) : moodOf[x.b]; });
-  const span = [0, 1, 2].map(k => { const v = B.map(x => x.mood[k]), a = Math.min(...v), b = Math.max(...v); return [(a + b) / 2, Math.max(sub < 0 ? 2.5 : .5, b - a) / 2]; }), wide = 1.05 * Math.cbrt(n) + .5;
+  const span = [0, 1, 2].map(k => { const v = B.map(x => x.mood[k]), a = Math.min(...v), b = Math.max(...v); const c = (a + b) / 2 * .4 + 5 * .6; return [c, Math.max(1.25, b - c, c - a)]; }), wide = 1.05 * Math.cbrt(n) + .5;
   const T = B.map((x, i) => x.mood.map((v, k) => (v - span[k][0]) / span[k][1] * wide + .02 * Math.sin(i * 5.1 + k * 2))), P = T.map(p => p.slice());
   for (let t = 0; t < 400; t++) {
     P.forEach((p, i) => { for (let k = 0; k < 3; k++) p[k] += (T[i][k] - p[k]) * .06 * (1 - t / 400); });
@@ -443,12 +519,17 @@ function focusShape(o, g, person, sub = -1) {
   const lo = [0, 1, 2].map(k => Math.min(...P.map((p, i) => p[k] - B[i].r))), hi = [0, 1, 2].map(k => Math.max(...P.map((p, i) => p[k] + B[i].r))), mid = lo.map((v, k) => (v + hi[k]) / 2);
   const R = Math.max(...P.map((p, i) => Math.hypot(...p.map((v, k) => v - mid[k])) + B[i].r)), c = o.m[g], f = c[3] / R;
   B.forEach((x, i) => { x.p = P[i].map((v, k) => c[k] + (v - mid[k]) * f); x.r *= f; if (sub >= 0) return; const t = x.b < NS ? o.s : o.q; t[x.b < NS ? x.b : x.b - NS] = [...x.p, x.r]; });
-  const seen = new Map();
-  FAMED.forEach(i => { const x = sub < 0 ? inside.get(o.body[i]) : o.body[i] === sub ? B[at.get(L[i].artist.n)] : null; if (!x) return; const k = seen.get(x) || 0; seen.set(x, k + 1); const r = Math.cbrt((k + .5) / x.n) * x.r * .93, y = 1 - 2 * ((k * .7548777 + .5) % 1), z = k * 2.399963, e = Math.sqrt(1 - y * y); o.at[i] = [x.p[0] + r * e * Math.cos(z), x.p[1] + r * y, x.p[2] + r * e * Math.sin(z)]; o.sc[i] = Math.max(.35, Math.min(sub < 0 ? 1.5 : 2.2, x.r / Math.cbrt(x.n) / PITCH)); });
-  // the axes end well clear of the balls (Eric 12-29), the one going away from you FAR times as long: distance shrinks it
-  const half = [0, 1, 2].map(k => Math.max((hi[k] - lo[k]) / 2 * OUT[k], R * OUT[k + 3]));
-  o.axes = [0, 1, 2].map(k => [-1, 1].map(e => [0, 1, 2].map(q => c[q] + (q === k ? e * half[k] * (k === 2 && e < 0 ? FAR : 1) : -mid[q]) * f)));
-  o.reach = [Math.max(half[0] * .84, half[2] * .7, ...P.map((p, i) => Math.abs(p[0] - mid[0]) * .86 + Math.abs(p[2] - mid[2]) * .5 + B[i].r / f)) * f, Math.max(half[1] * .9, ...P.map((p, i) => Math.abs(p[1] - mid[1]) * .95 + Math.abs(p[2] - mid[2]) * .25 + B[i].r / f)) * f];
+  // inside a ball the same compass again: its darkest records to the left, its most intense on top
+  const alone = new Map(B.filter(x => x.alb !== undefined).map(x => [x.alb, x])), held = new Map();
+  L.forEach((a, i) => { const x = sub < 0 ? inside.get(o.body[i]) : o.body[i] === sub ? alone.get(i) || B[at.get(a.artist.n)] : null; if (x) { if (!held.has(x)) held.set(x, []); held.get(x).push(i); } });
+  held.forEach((l, x) => {
+    const u = l.map(() => [0, 0, 0]), N = l.length;
+    [0, 1, 2].forEach(k => l.map((i, q) => [moodL[i][k] + 1.8 * ((i * [.6180340, .7548777, .5698403][k] + .37 * k) % 1), q]).sort((p, q) => p[0] - q[0]).forEach(([, q], r) => { u[q][k] = 2 * (r + .5) / N - 1; }));
+    l.forEach((i, q) => { const p = u[q], m = Math.max(...p.map(Math.abs)), f = m / (Math.hypot(...p) || 1) * x.r * .93; o.at[i] = p.map((v, k) => x.p[k] + v * f); o.sc[i] = Math.max(.35, Math.min(sub < 0 ? 1.5 : 2.2, x.r / Math.cbrt(N) / PITCH)); });
+  });
+  const half = [0, 1, 2].map(k => Math.max((hi[k] - lo[k]) / 2 * OUT, R * WIDE) * (k === 1 ? 1 : 1.3));      // sideways and depth reach further: there's room, and a ball in front can't cover the word
+  o.axes = [0, 1, 2].map(k => [-1, 1].map(e => [0, 1, 2].map(q => c[q] + (q === k ? e * half[k] : Math.max(-.3 * R, Math.min(.3 * R, -mid[q]))) * f)));
+  o.reach = [Math.max(half[0] * .9 + half[2] * .42, ...P.map((p, i) => Math.abs(p[0] - mid[0]) * .86 + Math.abs(p[2] - mid[2]) * .5 + B[i].r / f)) * f, Math.max(half[1], ...P.map((p, i) => Math.abs(p[1] - mid[1]) * .95 + Math.abs(p[2] - mid[2]) * .25 + B[i].r / f)) * f];
   o.blobs = B; o.kin = kin; return o;
 }
 /* the skin: one surface round all of them (marching cubes, worked out once per genre),
@@ -499,15 +580,16 @@ function drawSkin() {
 }
 const BASE = { m: map.mains.map(m => [m.x, m.y, m.z, m.r]), s: map.subs.map(x => [x.x, x.y, x.z, x.r]) }; fill(BASE);
 let shape = BASE, was = BASE, goal = BASE, shift = 1;
+BASE.m.push([0, 0, 0, 1]);
 const G_AT = map.place.map(p => p.slice()), mixAll = (a, b, e) => a.map((p, i) => p.map((v, k) => v + (b[i][k] - v) * e));
 function reshape() {
   const e = shift * shift * (3 - 2 * shift); shape = { m: mixAll(was.m, goal.m, e), s: mixAll(was.s, goal.s, e), q: mixAll(was.q, goal.q, e), at: G_AT, sc: scale };
   L.forEach((a, i) => { for (let k = 0; k < 3; k++) G_AT[i][k] = was.at[i][k] + (goal.at[i][k] - was.at[i][k]) * e; scale[i] = was.sc[i] + (goal.sc[i] - was.sc[i]) * e; });
 }
 function takeShape() {
-  const g = shapeOf(S.person); U.uFocus.value = S.sub < 0 ? S.focus : 1000;
-  geo.attributes.aSide.array.set(S.sub < 0 ? g.side : Float32Array.from(g.body, b => b === S.sub ? 1000 : -1000)); geo.attributes.aSide.needsUpdate = true;
-  if (g.at.every((p, i) => p.every((v, k) => Math.abs(v - goal.at[i][k]) < 1e-4))) return;
+  const g = shapeOf(S.person), all = S.focus === V; U.uFocus.value = S.sub < 0 && !all ? S.focus : 1000;
+  geo.attributes.aSide.array.set(all ? Float32Array.from(g.body, b => b >= 0 ? 1000 : -1000) : S.sub < 0 ? g.side : Float32Array.from(g.body, b => b === S.sub ? 1000 : -1000)); geo.attributes.aSide.needsUpdate = true;
+  if (g.at.every((p, i) => p.every((v, k) => Math.abs(v - goal.at[i][k]) < 1e-4))) { if (g.body.some((b, i) => b !== goal.body[i])) { goal = g; drawSkin(); } nameSubs(); return; }
   was = { ...shape, at: shape.at.map(p => p.slice()), sc: Float32Array.from(shape.sc) }; goal = g; shift = still ? 1 : 0; if (still) { reshape(); place(); moved(); }
   drawSkin(); nameSubs();
 }
@@ -589,55 +671,63 @@ const subs = map.subs.map((s, i) => { const el = document.createElement('span');
 PAIRS.forEach(([g, h], i) => { const el = document.createElement('span'); el.className = 's mix'; el.textContent = `${map.mains[g].name} + ${map.mains[h].name}`; $('#names').append(el); subs.push({ g, h, pair: i, el, w: el.offsetWidth, p: new THREE.Vector3(), r: 0 }); });
 const crossed = x => x.pair !== undefined ? x.h : S.mixed && links.some(l => l.k === pairKey(x.g, map.cross[x.i])) ? map.cross[x.i] : -1;
 const isIn = (a, g) => mainOf(a) === g || goal.side[a.n] === g;             // an album of two genres is in both
-const inNow = a => S.focus < 0 || (S.sub < 0 ? isIn(a, S.focus) : goal.body[a.n] === S.sub);      // is this album drawn now
+const inNow = a => S.focus < 0 || (S.focus === V && S.sub < 0 ? scoped(a) : (S.sub < 0 ? isIn(a, S.focus) : goal.body[a.n] === S.sub));      // is this album drawn now
 const inFocus = g => S.focus < 0 || S.focus === g, mainOf = a => map.subs[a.artist.sub].g, pct = v => v > 0 && v < .01 ? 'under 1%' : `${Math.round(v * 100)}%`;
 // how this feed is spread over the genres
 function countGenres() {
   const c = map.mains.map(() => 0); list().forEach(x => c[map.subs[x.a.artist.sub].g]++);
-  mains.forEach((m, i) => { m.el.querySelector('em').textContent = !c[i] ? '' : S.only ? `${c[i]} album${c[i] === 1 ? '' : 's'}` : `${c[i]} of ${SHOW}`; m.el.classList.toggle('none', !c[i] && S.focus !== i); m.el.classList.toggle('tiny', goal.m[i][3] < .17); m.w = m.el.offsetWidth; });
+  mains.forEach((m, i) => { m.el.querySelector('em').textContent = !c[i] ? '' : S.only ? `${c[i]} album${c[i] === 1 ? '' : 's'}` : `${c[i]} of ${list().length}`; m.el.classList.toggle('none', !c[i] && S.focus !== i); m.el.classList.toggle('tiny', goal.m[i][3] < .17); m.w = m.el.offsetWidth; });
 }
 // opened up: how much of the genre each part is, and what else it belongs to
 /* a sub-genre open: its own name on top (press = back to the genre), a name on every ball */
-const subTop = document.createElement('button'); subTop.type = 'button'; subTop.className = 'g sub'; subTop.style.visibility = 'hidden'; subTop.addEventListener('click', () => setSub(-1)); $('#names').append(subTop);
+const subTop = document.createElement('button'); subTop.type = 'button'; subTop.className = 'g sub'; subTop.style.visibility = 'hidden'; subTop.addEventListener('click', () => S.sub < 0 ? setFocus(-1) : setSub(-1)); $('#names').append(subTop);
 let artTags = [];
-const nameOf = b => b < NS ? map.subs[b].name : PAIRS[b - NS].map(g => map.mains[g].name).join(' + ');
+const nameOf = b => b === PICKED ? S.scope.label : b < NS ? map.subs[b].name : PAIRS[b - NS].map(g => map.mains[g].name).join(' + ');
 function nameArts() {
-  artTags.forEach(x => x.el.remove()); artTags = []; subTop.style.visibility = 'hidden'; if (S.sub < 0) return;
+  artTags.forEach(x => x.el.remove()); artTags = []; subTop.style.visibility = 'hidden';
+  if (S.focus === V && S.scope) { const p = S.pick, k = S.lists.today.length; subTop.innerHTML = `<small>${esc(p.sub ? p.w : p.tab)}</small>${esc(S.scope.label)}${k ? `<em>${k} albums</em>` : ''}`; subTop.setAttribute('aria-label', `${S.scope.label}, back to the whole map`); }
+  if (S.sub < 0) return;
   const c = list().filter(x => goal.body[x.a.n] === S.sub);
-  subTop.innerHTML = `<small>‹ ${esc(map.mains[S.focus].name)}</small>${esc(nameOf(S.sub))}${c.length ? `<em>${c.length} of ${SHOW}</em>` : ''}`; subTop.setAttribute('aria-label', `${nameOf(S.sub)}, back to ${map.mains[S.focus].name}`);
-  artTags = goal.blobs.map(b => { const el = document.createElement('span'), k = c.filter(x => b.arts.has(x.a.artist.n)).length; el.className = 's open who'; el.innerHTML = esc(b.lead.name) + (k ? `<em>${k} of ${SHOW}</em>` : ''); el.style.opacity = 0; $('#names').append(el); return { el, b, w: el.offsetWidth, r: b.r, p: new THREE.Vector3() }; });
+  subTop.innerHTML = `<small>‹ ${esc(map.mains[S.focus].name)}</small>${esc(nameOf(S.sub))}${c.length ? `<em>${c.length} of ${list().length}</em>` : ''}`; subTop.setAttribute('aria-label', `${nameOf(S.sub)}, back to ${map.mains[S.focus].name}`);
+  artTags = goal.blobs.map(b => { const el = document.createElement('span'), own = new Set(goal.blobs.filter(y => y.alb !== undefined).map(y => y.alb)), k = c.filter(x => b.alb !== undefined ? x.a.n === b.alb : b.arts.has(x.a.artist.n) && !own.has(x.a.n)).length; el.className = 's open who'; el.innerHTML = (b.alb !== undefined ? `<i>${esc(b.lead.name)}</i>` : esc(b.lead.name)) + (k ? `<em>${k} of ${list().length}</em>` : ''); el.style.opacity = 0; $('#names').append(el); return { el, b, w: el.offsetWidth, r: b.r, p: new THREE.Vector3() }; });
 }
 function nameSubs() {
   nameArts();
   const o_body = goal.body || [];
   const of = new Map((S.sub < 0 && goal.blobs || []).map(x => [x.b, x]));
   subs.forEach(x => { const b = x.b = of.get(x.pair !== undefined ? NS + x.pair : x.i), n = x.pair !== undefined ? `${map.mains[x.g].name} + ${map.mains[x.h].name}` : map.subs[x.i].name;
-    const c = b ? list().filter(x => o_body[x.a.n] === b.b).length : 0, e = c ? `${c} of ${SHOW}` : '';
+    const c = b ? list().filter(x => o_body[x.a.n] === b.b).length : 0, e = c ? `${c} of ${list().length}` : '';
     x.el.innerHTML = esc(n) + (e ? `<em>${esc(e)}</em>` : ''); x.el.classList.toggle('open', !!b); x.w = x.el.offsetWidth; });
 }
-/* every axis runs on until its word is clear of the balls and of the other words, from
-   wherever you look (Eric 12-29); eased, and the line goes with it */
+/* the axes stay put (Eric 12-29: moving, they were hard to read): their ends are fixed in space,
+   outside every ball, and the word sits just past the end */
 function placeAxes(on, put, px) {
-  if (!on || S.focus < 0 || !goal.blobs) { axisEls.forEach(x => { x.el.style.opacity = 0; }); return; }
-  const balls = goal.blobs.map(b => { const d = cam.position.distanceTo(v3.set(...b.p)), [x, y] = project(v3); return [x, y, b.r * 1.1 * px / d + 3]; }), taken = [], line = axisLines.geometry.attributes.position;
-  const right = $('#deck').offsetWidth ? stage.w - $('#deck').offsetWidth - 24 : stage.w;
+  if (!on || S.focus < 0 || !goal.axes) { axisEls.forEach(x => { x.el.style.opacity = 0; }); return; }
   axisEls.forEach(x => {
-    const at = t => v3.set(...x.o.map((v, q) => v + (x.p[q] - v) * t)), w = x.w / 2 + 3; let want = 1;
-    for (let t = 1; t < 7; t *= 1.05) {
-      const [X, Y, z] = project(at(t)); if (z > 1 || X < w + 6 || X > right - w || Y < 14 || Y > stage.h - 14) { if (t > 1) break; continue; }
-      if (balls.some(b => Math.hypot(Math.max(0, Math.abs(b[0] - X) - w), Math.max(0, Math.abs(b[1] - Y) - 9)) < b[2]) || taken.some(b => Math.abs(b[0] - X) < b[2] + w && Math.abs(b[1] - Y) < 20)) continue;
-      want = t; break;
-    }
-    x.t = !x.t || still ? want : x.t + (want - x.t) * .08;
-    const e = at(x.t); line.setXYZ(x.k * 2 + x.e, e.x, e.y, e.z);
-    const [X, Y] = project(e), l = X - x.w / 2, t = Y - 10; taken.push([X, Y, w]); put.push([l, t, x.w, 20]);
-    x.el.style.transform = `translate(${l}px,${t}px)`; x.el.style.opacity = shift < 1 ? 0 : 1;
+    const [ox, oy] = project(v3.set(...x.o)), [X, Y, z] = project(v3.set(...x.p)), d = Math.hypot(X - ox, Y - oy) || 1, u = (X - ox) / d, v = (Y - oy) / d, l = X + u * (x.w / 2 + 7) - x.w / 2, t = Y + v * 14 - 10;
+    x.el.style.transform = `translate(${l}px,${t}px)`; x.el.style.opacity = shift < 1 || z > 1 ? 0 : 1; put.push([l, t, x.w, 20]);
   });
-  line.needsUpdate = true;
+}
+/* THE SAME AXES, SMALL, upper left (Eric 12-29): turn with the map, always all in view. The end
+   toward you is brighter. A vibe's gold dot = where it sits on the full 0-10 scale. */
+const miniEl = $('#mini'), miniAt = new THREE.Vector3(), miniQ = new THREE.Quaternion(), svgEl = (t, a = {}) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); miniEl.append(e); return e; };
+const miniEnds = AXES.flatMap((n, k) => n.map((t, e) => ({ k, s: e ? 1 : -1, ln: svgEl('line', { x1: 0, y1: 0 }) })));
+miniEnds.forEach((x, i) => { x.tx = svgEl('text'); x.tx.textContent = AXES[x.k][i % 2]; });
+const miniDot = svgEl('circle', { r: 5.5 });
+const ARM = 38, arm = (k, s) => { miniAt.set(0, 0, 0).setComponent(k, s).applyQuaternion(miniQ); const d = Math.hypot(miniAt.x, miniAt.y), f = ARM * Math.min(1, d / .12) / (d || 1); return [miniAt.x * f, -miniAt.y * f, miniAt.z]; };      // all the same length on screen (Eric 12-29); only one pointing straight at you shrinks
+function drawMini() {
+  const on = S.focus >= 0 && !!goal.axes; if (on === miniEl.hasAttribute('hidden')) miniEl.toggleAttribute('hidden', !on); if (!on) return;
+  miniQ.copy(cam.quaternion).invert(); const put = [], m = S.focus === V && S.scope ? S.scope.mood : null; miniDot.style.display = m ? '' : 'none';
+  if (m) { let X = 0, Y = 0; m.forEach((v, k) => { const [x, y] = arm(k, 1); X += x * (v - 5) / 5; Y += y * (v - 5) / 5; }); miniDot.setAttribute('cx', X.toFixed(1)); miniDot.setAttribute('cy', Y.toFixed(1)); put.push([X, Y, 7]); }
+  miniEnds.map(x => { const [X, Y, Z] = arm(x.k, x.s); return { x, X, Y, Z }; }).sort((a, b) => b.Z - a.Z).forEach(({ x, X, Y, Z }) => {
+    const f = (.62 + .38 * (Z + 1) / 2).toFixed(2), d = Math.hypot(X, Y) || 1e-6; let r = d + 12, tx, ty; const w = x.tx.textContent.length * 3.3 + 3;
+    for (let t = 0; t < 12; t++, r += 5) { tx = X / d * (r + w * .55 * Math.abs(X / d)); ty = Y / d * r; if (!put.some(b => Math.abs(b[0] - tx) < b[2] + w && Math.abs(b[1] - ty) < 13)) break; }
+    put.push([tx, ty, w]); x.ln.setAttribute('x2', X.toFixed(1)); x.ln.setAttribute('y2', Y.toFixed(1)); x.ln.style.opacity = f; x.tx.setAttribute('x', tx.toFixed(1)); x.tx.setAttribute('y', ty.toFixed(1)); x.tx.style.opacity = f;
+  });
 }
 function placeGenres(on) {
   mains.forEach(x => { const m = shape.m[x.i]; x.c.set(m[0], m[1], m[2]); x.r = m[3]; }); subs.forEach(x => { const m = x.pair !== undefined ? shape.q[x.pair] : shape.s[x.i]; x.p.set(m[0], m[1], m[2]); x.r = m[3]; });
-  const put = tagBox.slice(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), far = p => cam.position.distanceTo(p);
+  const put = tagBox.slice().concat(cornerBox()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), far = p => cam.position.distanceTo(p);
   // nearest first: what's in front keeps its name, what's behind gives way (Mixed: the biggest first, they cross)
   [...mains].sort((a, b) => S.mixed ? b.r - a.r : far(a.c) - far(b.c)).forEach(x => {
     if (S.focus === x.i && goal.axes) x.p.set(...goal.axes[1][1]); else x.p.copy(x.c).addScaledVector(up, x.r);
@@ -648,10 +738,10 @@ function placeGenres(on) {
   const px = stage.h / 2 / Math.tan(cam.fov * Math.PI / 360);
   placeAxes(on, put, px);
   const open = S.focus >= 0, deep = S.sub >= 0;                       // one genre: every part named, above its blob
-  if (deep) {
+  if (deep || S.focus === V) {
     const w = subTop.offsetWidth, [X, Y] = project(v3.set(...goal.axes[1][1])), l = X - w / 2, t = Math.max(4, Y - 74), ok = on && shift === 1;
     subTop.style.visibility = ok ? '' : 'hidden'; subTop.style.transform = `translate(${l}px,${t}px)`; if (ok) put.push([l, t, w, 58]);
-    subs.forEach(x => { x.el.style.opacity = 0; x.el.style.pointerEvents = 'none'; }); artTags.forEach(x => x.p.set(...x.b.p));
+    if (deep) subs.forEach(x => { x.el.style.opacity = 0; x.el.style.pointerEvents = 'none'; }); if (deep) artTags.forEach(x => x.p.set(...x.b.p));
   }
   (deep ? shift === 1 ? artTags : [] : subs).sort((a, b) => open ? b.r - a.r : far(a.p) - far(b.p)).forEach(x => {
     const tall = open ? 32 : 18, r = x.r * px / cam.position.distanceTo(x.p), c = x.p.clone(); let l = 0, t = 0, ok = false;
@@ -700,15 +790,83 @@ const SPEC = 'sdbeta:sd-map-specific', specs = (() => { try { return { tyler: 1,
 $('#picksby').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !!+b.dataset.p === specific()) return; specs[S.who] = +b.dataset.p; if (S.who !== 'new') try { localStorage.setItem(SPEC, JSON.stringify({ ...specs, new: undefined })); } catch (x) {} hideTip(); paintPicksBy(); run(true); });
 function paintPicksBy() { $('#picksby-sec').hidden = !(S.person.artists.length + S.person.via.length); document.querySelectorAll('#picksby button').forEach(x => x.classList.toggle('on', !!+x.dataset.p === specific())); }
 function deal(keep) {
-  S.sp = K.spread(S.person);
+  S.sp = K.spread(S.person); if (!keep) S.scope = S.pick ? scopeOf(S.pick) : null;
   S.genres = K.genresOf(S.person);
   if (!keep || !S.lists.today) {
     const own = new Set(history().map(x => x.a));
+    if (S.pick) { S.lists.today = dealScope(own); S.lists.mine = history(); return; }
     const l = specific() ? K.specific(S.person, S.seed, SHOW, a => own.has(a)) : [];
-    S.lists.today = l.length ? l : K.feed(S.person, S.seed, SHOW, SDAlgo.lean(knownOf()), S.sp, a => own.has(a));
+    const once = new Set();                                       // a record two artists share is on the map twice
+    S.lists.today = l.length ? l : K.feed(S.person, S.seed, SHOW + 6, SDAlgo.lean(knownOf()), S.sp, a => own.has(a)).filter(x => !once.has(x.a.id) && once.add(x.a.id)).slice(0, SHOW);
   }
   S.lists.mine = history();
 }
+/* the phone picked a genre or a vibe: the list comes out of that alone. Hyper specific stays
+   so (every pick has its reason), with the popular ones only if that leaves under ENOUGH. */
+const ENOUGH = 25;
+function dealScope(own) {
+  const c = S.scope; if (!c) return [];
+  if (c.wide) return dealWide(c, own);
+  const not = a => own.has(a) || !c.has(a), strict = specific() && S.sp.any, l = strict ? K.specific(S.person, S.seed, SHOW, not).map(x => ({ ...x, scoped: true })) : [], share = SDAlgo.lean(knownOf());
+  const once = new Set(), uniq = l => l.filter(x => !once.has(x.a.id) && once.add(x.a.id));     // a record two artists share is on the map twice
+  if (l.length >= ENOUGH) return uniq(l);
+  const had = new Set(l.map(x => x.a.artist.n)), more = K.within(S.person, S.seed, strict ? ENOUGH - l.length : SHOW, strict ? 0 : share, S.sp, a => not(a) || had.has(a.artist.n), a => c.fit[a.n]);
+  return uniq(l.concat(more));
+}
+/* few of its own: up to half the list is the real thing, and the rest is near it, for this person */
+function dealWide(c, own) {
+  const strict = specific() && S.sp.any, share = SDAlgo.lean(knownOf()), core = K.within(S.person, S.seed, SHOW / 2, share, S.sp, a => own.has(a), a => c.isCore.has(a) ? c.fit[a.n] : 0), had = new Set(core.map(x => x.a.id));
+  const not = a => own.has(a) || c.isCore.has(a) || !c.has(a), near = [], add = l => l.forEach(x => { if (near.length < SHOW && !had.has(x.a.id)) { had.add(x.a.id); near.push({ ...x, scoped: true, near: true }); } });
+  if (strict) add(K.specific(S.person, S.seed, SHOW, not));           // the ones with a direct reason first
+  add(K.within(S.person, S.seed + 1, SHOW, share, S.sp, not, a => c.fit[a.n]));
+  const out = [], step = core.length / SHOW; let d = .5; while (out.length < SHOW && (core.length || near.length)) { d += step; if (d >= 1 && core.length) { d -= 1; out.push(core.shift()); } else if (near.length) out.push(near.shift()); else out.push(core.shift()); }
+  return out;
+}
+/* HOW THE LIST IS MADE, step by step, on the map and in words upper left (#how):
+   everything that belongs lights up, then what's close to this person stays lit and the
+   rest dims, then the picks land. STEPS = when each starts, in seconds. */
+const STEPS = 1.5;
+let stage2 = [], stepNo = 0;
+const isNear = a => S.sp.any && S.sp.rank[a.artist.n] >= .8 && S.sp.hop[a.artist.n] <= 2;
+function lightStep(k) {
+  const deal1 = new Set(S.lists.today.filter(x => x.you).map(x => x.a)), c = S.scope, last = S.sp.any && k >= stage2.length - 2; if (!c) return;
+  for (let i = 0; i < n; i++) { const f = Math.min(1, Math.max(0, (U.uT.value - when[i]) / .45)); lit0[i] += (lit1[i] - lit0[i]) * f * f * (3 - 2 * f); }
+  L.forEach((a, i) => { const inn = c.has(a), seed = c.vibe && c.seeds.has(a.artist.n); lit1[i] = !inn ? 0 : last ? c.isCore.has(a) && c.wide ? 1 : (specific() ? deal1.has(a) : isNear(a)) ? 1 : .16 : c.wide ? c.isCore.has(a) ? 1 : k ? .6 : .06 : c.vibe && k === 0 && c.seeds.size ? seed ? 1 : .08 : seed ? 1 : .6; when[i] = Math.max(0, U.uT.value) + (inn ? (i * .618 % 1) * .5 : 0); });
+  ['aFrom', 'aTo', 'aWhen'].forEach(x => { geo.attributes[x].needsUpdate = true; });
+}
+function paintGot() { const c = S.scope, el = $('#how'); if (!c || !c.got || el.hidden || el.querySelector('.got')) return; el.insertAdjacentHTML('beforeend', `<p class="got on"><b>+${c.got}</b> from Deezer’s own ${esc(c.label)} list, on the phone</p>`); }
+function paintHow() {
+  const el = $('#how'), p = S.pick, c = S.scope; el.hidden = !p; stage2 = []; if (!p) return;
+  const you = S.who === 'eric', l = S.lists.today, mine = l.filter(x => x.you).length, num = v => `<b>${v.toLocaleString('en')}</b>`, name = `<button type="button">${esc(p.sub || p.w)}</button>`;
+  if (!c) { el.innerHTML = name + `<p class="on">${p.tab === 'Vibe' && (VIBE[p.w + '|' + p.sub] || {}).never ? 'Needs actual Christmas records, and the map has almost none.' : `The map has too few ${esc(p.sub || p.w)} albums.`} The phone plays its usual Deezer list.</p>`; return; }
+  const near = new Set(c.albums.filter(isNear).map(a => a.artist.n)).size, rest = c.who.size - c.seeds.size;
+  if (c.wide) {
+    const top = {}; c.albums.forEach(a => { if (!c.isCore.has(a)) { const g = map.mains[mainOf(a)].name; top[g] = (top[g] || 0) + 1; } }); const g3 = Object.keys(top).sort((x, y) => top[y] - top[x]).slice(0, 3);
+    stage2.push(c.coreWho.size ? `Only ${num(c.coreWho.size)} ${esc(c.label)} artist${c.coreWho.size === 1 ? '' : 's'} on the map` : `No ${esc(c.label)} on the map yet`); stage2.push(`+ ${num(c.who.size - c.coreWho.size)} near it: ${esc(g3.join(', '))}`);
+  } else if (c.vibe) { if (c.seeds.size) stage2.push(`${num(c.seeds.size)} artist${c.seeds.size === 1 ? '' : 's'} on Deezer’s ${esc(c.label)} playlist`); if (rest) stage2.push(`${c.seeds.size ? '+ ' : ''}${num(rest)} more that ${c.vibe.only ? 'fit' : 'feel like'} it: ${moodWords(c.vibe.mood)}${c.vibe.years ? `, ${c.vibe.years.join(' to ')}` : ''}`); }
+  else stage2.push(`${num(c.albums.length)} ${esc(c.label)} albums by ${num(c.who.size)} artists`);
+  if (specific() && S.sp.any) stage2.push(`${num(mine)} linked to what ${you ? 'you' : S.name ? esc(S.name) : 'they'} play${you || !S.name ? '' : 's'}, up to 3 steps away`);
+  else if (S.sp.any) stage2.push(`${num(near)} artist${near === 1 ? '' : 's'} close to what ${you ? 'you' : S.name ? esc(S.name) : 'they'} play${you || !S.name ? '' : 's'}`);
+  if (c.wide) { const k = l.filter(x => !x.near).length; stage2.push(`${num(l.length)} dealt: ${k ? `${k} ${esc(c.label)}, ` : ''}${l.length - k} near it`); }
+  else stage2.push(`${num(l.length)} dealt: ${mine ? `${mine} for ${you ? 'you' : 'them'}${l.length > mine ? ', ' : ''}` : ''}${l.length > mine ? `${l.length - mine} ${c.vibe ? 'others that fit' : 'popular ones'}` : ''}`);
+  el.innerHTML = name + stage2.map(t => `<p>${t}</p>`).join('');
+  stepNo = -1; paintGot();
+}
+$('#how').addEventListener('click', e => { if (e.target.closest('button')) viewPick(); });
+// the picked genre, sub-genre or vibe, open on the map
+function viewPick(fresh) {
+  const p = S.pick, c = S.scope; S.path = S.only = false; paintShow(); hideTip();
+  if (!S.group && p) setGroup(1);
+  S.focus = !p ? -1 : c && (c.wide || p.tab === 'Vibe') ? V : p.tab === 'Vibe' ? -1 : map.mains.findIndex(m => m.name === p.w); S.sub = p && p.tab === 'Genre' && p.sub && c && !c.wide ? PICKED : -1;
+  if (!fresh) { paintSide(); run(true, true); if (S.focus < 0) goHome(); }
+}
+let quiet = false;                                                  // the phone asked: it deals by itself after this
+function setPick(p) {
+  if (!p && !S.pick) return true;
+  quiet = true; S.pick = p; S.scope = p ? scopeOf(p) : null; now = -1; viewPick(true); paintSide(); run(false); if (S.focus < 0) goHome(); quiet = false;
+  return !p || !!S.scope;
+}
+const cornerBox = () => { const c = $('#corner'), k = c.firstElementChild, h = $('#how'); return k.hasAttribute('hidden') && h.hidden ? [] : [[0, 0, (h.hidden ? k.getBoundingClientRect().width : c.offsetWidth) + 26, c.offsetHeight + 16]]; };
 /* quick = a slider or a small change: no wave, the picks land fast */
 function run(quick, keep) {
   S.mode = S.only ? 'mine' : 'today';
@@ -725,6 +883,8 @@ function run(quick, keep) {
     lit1[i] = !sp.any ? .45 : h === 0 ? 1 : .9 * Math.pow(r, 5);
     when[i] = quick ? 0 : Math.min(h, 5) * STEP; last = Math.max(last, when[i]);
   });
+  paintHow(); const steps = S.scope && !S.only && !S.path;
+  if (steps) { lit1.set(lit0); U.uT.value = quick || still ? 99 : 0; when.fill(quick ? 0 : 99); if (quick || still) { lightStep(stage2.length); when.fill(0); stepNo = 99; } else { lightStep(0); stepNo = 0; last = STEPS * (stage2.length - 1) - .5; } }
   ['aFrom', 'aTo', 'aWhen'].forEach(x => { geo.attributes[x].needsUpdate = true; });
   takeShape(); drawLines(); countGenres();
   if (S.focus >= 0) goFocus(); paintGenre();
@@ -738,7 +898,7 @@ function paintFeeds() {
   document.querySelectorAll('.feed').forEach(f => {
     const m = f.dataset.m, l = S.lists[m], on = m === S.mode;
     f.classList.toggle('on', on);
-    f.querySelector('.fh span').textContent = m === 'mine' ? `${l.length.toLocaleString('en')} album${l.length === 1 ? '' : 's'}` : (n => n ? `${n} of ${l.length} for ${S.who === 'eric' ? 'you' : 'them'}` : '')(l.filter(x => x.you).length);
+    if (m === 'mine') f.querySelector('.fh span').textContent = `${l.length.toLocaleString('en')} album${l.length === 1 ? '' : 's'}`; else { const b = f.querySelector('.fh b'), k = l.filter(x => x.you).length; b.textContent = `${k}/${l.length}`; b.title = `${k} of ${l.length} picked for ${S.who === 'eric' ? 'you' : 'them'}`; }
     const ol = f.querySelector('ol');
     ol.innerHTML = l.slice(0, 120).map((x, i) => `<li data-i="${i}" class="${on && !still ? 'wait' : ''}"><img src="${cover(x.a, 120)}" alt="${esc(x.a.title + ', ' + x.a.artist.name)}" loading="lazy" tabindex="0"></li>`).join('');
     ol.scrollLeft = 0;
@@ -751,12 +911,18 @@ const G = map.genres;
 /* one pick's reason, in words and as the artists behind it (`from`: theirs, most played
    first; `chain`: from theirs through the ones in between, when nobody links straight to it) */
 function because(x) {
+  const b = reason(x), c = x.scoped && S.scope; if (c && x.near) { const w = `Near ${c.label}: ${map.subs[x.a.artist.sub].name}, ${moodWords(moodL[x.a.n])}.`; return x.you ? { ...b, text: b.text + ' ' + w } : { from: [], chain: null, text: w }; }
+  if (!c || !c.vibe || !x.you) return b;
+  return { ...b, text: b.text + (c.seeds.has(x.a.artist.n) ? ` On Deezer’s ${c.label} playlist.` : ` Fits ${c.label}: ${moodWords(c.vibe.mood)}.`) };
+}
+function reason(x) {
   const you = S.who === 'eric', a = x.a.artist, W = new Map(S.person.artists.map(p => [p.a.n, p.w])), none = { from: [], chain: null }, and = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
   if (x.why === 'specific') {                                        // dealt for this reason, so it's said as it was
     const c = [x.from[0], ...x.chain], n = c.map(y => y.name);
     if (!x.chain.length) return { from: x.from, chain: null, text: `Fans of ${and(x.from.map(f => f.name))} also like ${a.name}.` };
     return { from: [], chain: c, text: n.length === 2 ? `Fans of ${n[0]} also like ${n[1]}, whose fans also like ${a.name}.` : `Fans of ${n[0]} also like ${n[1]}, whose fans like ${n[2]}, whose fans like ${a.name}.` };
   }
+  if (x.why === 'scope' && S.scope) { const c = S.scope; return { ...none, text: !c.vibe ? `Popular in ${c.label}.` : c.seeds.has(a.n) ? `On Deezer’s ${c.label} playlist.` : `Feels like ${c.label}: ${moodWords(c.vibe.mood)}.` }; }
   if (!x.you) return { ...none, text: x.why === 'genre' && G[x.genre] ? `Popular in ${G[x.genre]}, a genre ${you ? 'you like' : 'they like'}.` : 'Popular with everyone, not picked for ' + (you ? 'you.' : 'them.') };
   if (W.has(a.n)) return { ...none, text: `${you ? 'You' : 'They'} already listen to ${a.name}.` };
   const all = [...K.N[a.n]].filter(n => W.has(n)).sort((p, q) => W.get(q) - W.get(p)), from = all.filter(n => K.OUT[n].includes(a.n)).slice(0, 3).map(n => A[n]), back = all.filter(n => K.OUT[a.n].includes(n)).slice(0, 3).map(n => A[n]);
@@ -769,7 +935,7 @@ function because(x) {
 function why(a, x) {
   const you = S.who === 'eric', h = S.sp.hop[a.artist.n], bits = [];
   if (S.only) return x && x.what ? x.what.filter(Boolean).join(', ') + '.' : '';
-  if (x && S.sp.any) return because(x).text;
+  if (x && (S.sp.any || x.scoped)) return because(x).text;
   if (x) {
     bits.push(x.you ? `Picked for ${you ? 'your' : 'their'} taste.` : x.why === 'genre' ? `Dealt from ${G[x.genre] || 'a picked genre'}, a genre ${you ? 'you' : 'they'} would pick in onboarding.` : x.why === 'chart' ? 'From the most-fanned albums, mixed in every other card.' : 'Popular, no genre match.');
   }
@@ -780,34 +946,27 @@ function why(a, x) {
   return bits.join(' ');
 }
 /* THE ALBUM'S FACTS (Eric 12-29: not a box, lower right above the bottom row, phone above):
-   cover, title, artist, why it's here and what it's tied to. Goes along with what's playing;
+   cover, title, artist, then only: fans also like, their own artists like it, their plays, genre
+   (simplified later that day: the reason is on the phone's card). Goes along with what's playing;
    any album pressed, in any mode, takes its place. To add more: one more row in `ties`
    (infoRoom = the room the phone leaves for it). */
-const infoEl = $('#info'), infoRoom = () => { const u = parseFloat(getComputedStyle(infoEl).fontSize); return { w: 27 * u, h: 23.6 * u }; };      // its size follows the window's (algo.css), so a 4K screen gets bigger words
+const infoEl = $('#info'), infoRoom = () => { const u = parseFloat(getComputedStyle(infoEl).fontSize); return { w: 27 * u, h: 20.9 * u }; };      // its size follows the window's (algo.css), so a 4K screen gets bigger words
 function ties(a) {
   const you = S.who === 'eric', x = a.artist, own = S.person.artists, has = new Map(own.map(p => [p.a.n, p.w])), lib = you ? (on.has('youtube') ? YT : null) : LIB[S.who];
-  const pick = S.lists.today.find(p => p.a === a), h = S.sp.hop[x.n], other = SEC[x.n];
-  const far = h > 2 && !pick, b = !S.sp.any || far || (!pick && h === 99) ? null : because(pick || { a, you: true }), why = b ? b.text : S.sp.any && far && h < 99 ? `${h} steps from ${you ? 'your' : 'their'} artists.` : '';
-  const names = b ? [x, ...b.from, ...(b.chain || [])].map(y => y.name) : [];
-  const plays = (r, k) => !r ? '' : lib.plays === 0 ? r[3] ? `${r[3]} liked song${r[3] === 1 ? '' : 's'}${k}` : '' : r[1] >= 1 ? `${Math.round(r[1]).toLocaleString('en')} play${Math.round(r[1]) === 1 ? '' : 's'}${k}` : '';
+  const other = SEC[x.n], plays = (r, k) => !r ? '' : lib.plays === 0 ? r[3] ? `${r[3]} liked song${r[3] === 1 ? '' : 's'}${k}` : '' : r[1] >= 1 ? `${Math.round(r[1]).toLocaleString('en')} play${Math.round(r[1]) === 1 ? '' : 's'}${k}` : '';
   const heard = lib ? [plays(lib.albums.find(r => r[0] === a.n), ' of this album'), plays(lib.artists.find(r => r[0] === x.n), ` of ${x.name}`)].filter(Boolean).join(', ') : '';
   const linked = own.filter(p => p.a !== x && (K.OUT[p.a.n].includes(x.n) || K.OUT[x.n].includes(p.a.n))).sort((p, q) => q.w - p.w).map(p => p.a);
-  return { why, names, rows: [
-    [you ? 'You' : S.name || 'They', heard ? [heard] : []],
-    [`${you ? 'Your' : 'Their'} artists`, linked],
+  return [
     [`Fans also like`, K.OUT[x.n].filter(n => !has.has(n)).map(n => A[n])],
+    [`${you ? 'Your' : 'Their'} artists`, linked],
+    [you ? 'You' : S.name || 'They', heard ? [heard] : []],
     ['Genre', [`${map.subs[x.sub].name}, ${map.mains[map.subs[x.sub].g].name}${other ? ' and ' + map.mains[other.h].name : ''}`]],
-  ].filter(r => r[1].length) };
-}
-// the reason with its artists picked out: names in white, the words between in gold (Eric 12-29)
-function named(text, names) {
-  const l = [...new Set(names)].sort((p, q) => q.length - p.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); if (!l.length) return esc(text);
-  return text.split(new RegExp(`(?<![\\p{L}\\p{N}])(${l.join('|')})(?![\\p{L}\\p{N}])`, 'u')).map((s, i) => i % 2 ? `<b>${esc(s)}</b>` : esc(s)).join('');
+  ].filter(r => r[1].length);
 }
 function showInfo(a) {
   if (!a) return; const t = ties(a);
-  infoEl.innerHTML = `${a.artist.fans ? `<p class="fans"><b>${short(a.artist.fans)}</b> fans on Deezer</p>` : ''}<div class="top"><img src="${cover(a, 250)}" alt=""><div><b>${esc(a.title)}</b><span>${esc(a.artist.name)}</span><span class="dim">${a.year ? a.year + ' · ' : ''}${short(a.fans)} album fans</span></div></div>${t.why ? `<p class="why">${named(t.why, t.names)}</p>` : ''}`
-    + t.rows.map(([k, v]) => `<p class="row"><i>${esc(k)}</i> ${v.map(y => typeof y === 'string' ? `<span>${esc(y)}</span>` : `<button type="button" data-n="${y.n}">${esc(y.name)}</button>`).join(' ')}</p>`).join('');
+  infoEl.innerHTML = `${a.artist.fans ? `<p class="fans"><b>${short(a.artist.fans)}</b> fans on Deezer</p>` : ''}<div class="top"><img src="${cover(a, 250)}" alt=""><div><b>${esc(a.title)}</b><span>${esc(a.artist.name)}</span><span class="dim">${a.year ? a.year + ' · ' : ''}${short(a.fans)} album fans</span></div></div>`
+    + t.map(([k, v]) => `<p class="row"><i>${esc(k)}</i> ${v.map(y => typeof y === 'string' ? `<span>${esc(y)}</span>` : `<button type="button" data-n="${y.n}">${esc(y.name)}</button>`).join(' ')}</p>`).join('');
   infoEl.querySelectorAll('.row').forEach(r => {                     // three lines at most, then how many more
     const most = parseFloat(getComputedStyle(r).lineHeight) * 3 + 2, b = [...r.querySelectorAll('button')]; if (r.offsetHeight <= most || !b.length) return;
     const n = document.createElement('i'); n.className = 'n'; r.append(' ', n); let cut = 0;
@@ -815,8 +974,13 @@ function showInfo(a) {
   });
   placeInfo();
 }
+// a record from Deezer's list that isn't on the map: just what's known
+function showGuest(a) {
+  infoEl.innerHTML = `<div class="top"><img src="${esc(a.image || '')}" alt=""><div><b>${esc(a.album)}</b><span>${esc(a.artist)}</span><span class="dim">${a.year || ''}</span></div></div>`;
+  placeInfo();
+}
 document.fonts.ready.then(() => followInfo());
-function followInfo() { const l = S.lists.today, x = l[now] || l[0]; if (x) showInfo(x.a); }      // what's playing, else the first one up
+function followInfo() { if (guest) { showGuest(guest); return; } const l = S.lists.today, x = l[now] || l[0]; if (x) showInfo(x.a); else infoEl.textContent = ''; }      // what's playing, else the first one up
 /* the corner, under the phone. A phone in its way (a short window, or dragged there) = just left of it. */
 function placeInfo() {
   const { w: INFO_W, h: INFO_H } = infoRoom(), d = deck.getBoundingClientRect(), f = innerHeight - dockH - 14, under = !d.width || d.bottom <= f - INFO_H || d.right < innerWidth - 20 - INFO_W || d.left - INFO_W - 16 < innerWidth - stage.w;
@@ -876,20 +1040,22 @@ const goLi = e => { const li = liOf(e); if (!li) return; showInfo((li.closest('.
 feeds.addEventListener('click', goLi);
 
 /* ── the right side: the app's Swipe page (index.html in a frame) with this list ── */
-const deck = $('#deck'), frameEl = $('#swipe'); let deckWho = '', dealt = '', now = -1, gone = new Set();
+const deck = $('#deck'), frameEl = $('#swipe'); let deckWho = '', dealt = '', now = -1, gone = new Set(), guest = null;
 const deckApi = () => { try { return frameEl.contentWindow.sdDoomMap; } catch (e) { return null; } };
 window.sdMapSwipe = {
   lean: () => specific() ? 1 : SDAlgo.lean(knownOf()),                              // the phone's feed is called For You from .5 up
-  rows: () => S.lists.today.map(x => [x, x.a]).map(([x, a]) => ({ why: x.why === 'specific' ? because(x).text : '', t: a.title, id: a.id, img: cover(a, 1000), a: a.artist.name, aid: a.artist.id, y: a.year, g: map.subs[a.artist.sub].name })),
-  on(i) { deck.classList.add('on'); if (i !== now && now >= 0 && i >= 0) been = [now, ...been].slice(0, 2); now = i; paintNow(); followInfo(); },
+  rows: () => S.lists.today.map(x => [x, x.a]).map(([x, a]) => ({ why: x.why === 'specific' || x.scoped ? because(x).text : '', t: a.title, id: a.id, img: cover(a, 1000), a: a.artist.name, aid: a.artist.id, y: a.year, g: map.subs[a.artist.sub].name })),
+  real: got => { if (got && S.scope) { S.scope.got = got; paintGot(); } return !!(S.scope && S.scope.real); },                         // too few here: the phone mixes in Deezer's own list
+  on(i, a) { guest = i < 0 && a && S.scope && S.scope.real ? a : null; deck.classList.add('on'); if (i !== now && now >= 0 && i >= 0) been = [now, ...been].slice(0, 2); now = i; paintNow(); followInfo(); },
+  pick: setPick, picked: () => S.pick,                              // a genre or vibe chosen in the phone's picker (null = Popular)
   off(i) { gone.add(i); paintNow(); },                              // Deezer has no preview for it, so Swipe leaves it out
 };
 function dealDeck() {
   if (!deck.offsetWidth) return;
   const who = S.who === 'new' ? 'new' + S.born : S.who, key = S.lists.today.map(x => x.a.id).join();
   if (who === deckWho && key === dealt) return;
-  dealt = key; now = -1; been = []; gone = new Set();
-  if (who === deckWho) { const d = deckApi(); if (d) d.refresh(); return; }      // still opening: it asks for rows() itself
+  dealt = key; now = -1; guest = null; been = []; gone = new Set();
+  if (who === deckWho) { const d = quiet ? null : deckApi(); if (d) d.refresh(); return; }      // still opening: it asks for rows() itself
   deckWho = who; deck.classList.remove('on'); $('#deck-load').textContent = `Opening ${S.who === 'eric' ? 'your' : S.name ? S.name + '’s' : 'their'} Swipe`;
   frameEl.src = `index.html?screen=wall&norec&swipeof=${S.who}`;
 }
@@ -969,7 +1135,7 @@ function flyTo(a, far = .55) {
 
 /* ONE GENRE ALONE (Eric 12-28: "pick by genre to see that genre bubble for u specifically") */
 function goFocus() {                                                  // face on, in the room beside the phone
-  const m = goal.m[S.focus], c = new THREE.Vector3(...m.slice(0, 3)), free = (stage.w - ($('#deck').offsetWidth + 20)) / stage.h, d = Math.max(goal.reach[1] * 1.28, goal.reach[0] * 1.15 / Math.max(.4, free)) / Math.tan(cam.fov * Math.PI / 360) + m[3] * .3;
+  const m = goal.m[S.focus], c = new THREE.Vector3(...m.slice(0, 3)), free = (stage.w - ($('#deck').offsetWidth + 20)) / stage.h, d = Math.max(goal.reach[1] * 1.2, goal.reach[0] * 1.12 / Math.max(.4, free)) / Math.tan(cam.fov * Math.PI / 360) + m[3] * .3;
   orbit.autoRotate = !still; fly = { t: 0, a0: orbit.target.clone(), a1: c, c0: cam.position.clone(), c1: c.clone().add(new THREE.Vector3(.55, .3, 1).setLength(d)) };
   if (still) { orbit.target.copy(fly.a1); cam.position.copy(fly.c1); fly = null; }
 }
@@ -979,10 +1145,10 @@ function setFocus(g) {
   S.focus = g; S.sub = -1; hideTip(); paintSide(); run(true, true);
   if (g < 0) goHome();
 }
-function setSub(b) { S.sub = b; hideTip(); run(true, true); }
+function setSub(b) { if (S.focus === V && b >= 0) { if (b >= NS) return; S.focus = map.subs[b].g; } S.sub = b; hideTip(); run(true, true); }
 // far enough back that every bubble fits in the room beside the phone, whoever's shape it is
 function homeAt() {
-  const wide = Math.max(...goal.m.map(m => Math.hypot(m[0], m[2] * .5) + m[3])), free = (stage.w - ($('#deck').offsetWidth + 20) - 16) / stage.h;
+  const wide = Math.max(...goal.m.slice(0, V).map(m => Math.hypot(m[0], m[2] * .5) + m[3])), free = (stage.w - ($('#deck').offsetWidth + 20) - 16) / stage.h;
   const h = new THREE.Vector3(...HOME), need = wide * 1.12 / (Math.tan(cam.fov * Math.PI / 360) * Math.max(.4, free));
   return h.setLength(Math.min(4.8, Math.max(h.length(), need)));
 }
@@ -1040,10 +1206,36 @@ function choose(id) {
   S.name = (PEOPLE.find(x => x.id === id) || {}).name || '';
   paintSide(); run(false); placeMissing(); if (S.focus < 0) goHome();
 }
-$('#genre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (+b.dataset.g !== S.focus) setFocus(+b.dataset.g); else if (S.sub >= 0) setSub(-1); });
+/* GENRE and VIBE on the left (Eric 12-29) = the phone's own picker: a word here deals it there,
+   and a choice made there lights up here. What's inside a word shows once it's chosen. The
+   lit word again closes it; a name pressed on the map only opens that ball, the list stays. */
+const INSIDE = { Genre: w => Object.keys(window.SD_GENRE_LISTS || {}).map(k => k.split('|')).filter(k => k[0] === w && k[1].toLowerCase() !== w.toLowerCase()).map(k => k[1]), Vibe: w => Object.keys(VIBE).map(k => k.split('|')).filter(k => k[0] === w && k[1]).map(k => k[1]) };
+function chosen() {
+  if (S.pick) return S.pick;
+  if (S.focus < 0 || S.focus === V) return { tab: '', w: '', sub: '' };
+  return { tab: 'Genre', w: map.mains[S.focus].name, sub: S.sub >= 0 && S.sub < NS ? map.subs[S.sub].name : '' };
+}
+function choosePick(p) {
+  const d = deckApi(); if (d && d.pick) d.pick(p); else setPick(p);
+  if (!p && S.focus >= 0) setFocus(-1);
+}
+function pickWord(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  const tab = b.closest('#vibe') ? 'Vibe' : 'Genre', w = b.dataset.w, sub = b.dataset.s || '', at = chosen(), same = at.tab === tab && at.w === w;
+  if (!w || (same && !at.sub && b.dataset.s === undefined)) choosePick(null);
+  else if (same && at.sub === sub && S.pick) viewPick();
+  else choosePick({ tab, w, sub });
+}
+$('#genre').addEventListener('click', pickWord); $('#vibe').addEventListener('click', pickWord);
 function paintGenre() {
+  const at = chosen(), on = x => x ? 'on' : '', word = (tab, w, more, cls) => {
+    const lit = at.tab === tab && at.w === w, l = lit ? INSIDE[tab](w) : [];
+    return `<button type="button" data-w="${esc(w)}" class="${on(lit)}${cls || ''}" aria-expanded="${lit}">${esc(w)}${more || ''}</button>` + (l.length ? `<div class="in">${['', ...l].map(x => `<button type="button" data-w="${esc(w)}" data-s="${esc(x)}" class="${on(at.sub === x)}">${esc(x || 'All')}</button>`).join('')}</div>` : '');
+  };
   const o = map.mains.map((m, i) => i).sort((a, b) => share ? share[b] - share[a] : map.mains[b].n - map.mains[a].n);
-  $('#genre').innerHTML = `<button type="button" data-g="-1" class="${S.focus < 0 ? 'on' : ''}">All</button>` + o.map(i => `<button type="button" data-g="${i}" class="${S.focus === i ? 'on' : ''}${share && !share[i] ? ' none' : ''}">${esc(map.mains[i].name)}${share && share[i] >= .005 ? `<sup>${Math.round(share[i] * 100)}%</sup>` : ''}</button>`).join('');
+  const put = (el, h) => { if (el._h !== h) { const f = el.contains(document.activeElement) && document.activeElement.dataset; el._h = h; el.innerHTML = h; if (f) { const b = [...el.querySelectorAll('button')].find(x => x.dataset.w === f.w && x.dataset.s === f.s); if (b) b.focus({ preventScroll: true }); } } };
+  put($('#genre'), `<button type="button" data-w="" class="${on(!at.tab)}">All</button>` + o.map(i => word('Genre', map.mains[i].name, share && share[i] >= .005 ? `<sup>${Math.round(share[i] * 100)}%</sup>` : '', share && !share[i] ? ' none' : '')).join(''));
+  put($('#vibe'), Object.keys(VIBE).filter(k => k.endsWith('|')).map(k => word('Vibe', k.slice(0, -1))).join(''));
 }
 $('#who').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(b.dataset.w); });
 $('#colour').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.colour = +b.dataset.c; U.uPop.value = S.colour; $('#ramp').hidden = !S.colour; document.querySelectorAll('#colour button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -1149,6 +1341,9 @@ function frame(ms) {
     place(); moved();
   }
   U.uGenre.value = morph;
+  if (S.scope && stepNo >= 0 && stepNo < stage2.length - 1 && U.uT.value >= STEPS * (stepNo + 1)) { stepNo++; if (stepNo < stage2.length - 1) lightStep(stepNo); }
+  if (S.scope) { const k = stepNo; if (paintHow.k !== k || paintHow.el !== $('#how').lastChild) { paintHow.k = k; paintHow.el = $('#how').lastChild; document.querySelectorAll('#how p:not(.got)').forEach((p, i) => p.classList.toggle('on', i <= k)); } }
+  drawMini();
   orbit.autoRotateSpeed = S.path ? .3 : S.focus < 0 ? .45 : .6 * Math.cos(clock * .14);   // one genre sways, so dark stays left and bright right; drag to go round it
   if (skin && goal.blobs) { skin.material.uniforms.uD.value = cam.position.distanceTo(orbit.target); skin.material.uniforms.uR.value = goal.m[S.focus][3]; }
   axisLines.material.opacity = S.focus < 0 ? 0 : .38 * Math.max(0, shift * 2.5 - 1.5);
@@ -1182,4 +1377,4 @@ function frame(ms) {
 base = known('eric'); S.person = yours(); paintSide(); run(false); goHome();
 requestAnimationFrame(frame);
 placeMissing();
-window.__algo = { shape: () => ({ now: shape, base: BASE, share, APART, tie, links, goal }), shapeOf, gOf: i => mainOf(L[i]), S, K, run, choose, setFocus, setSub, setShow, because, U, cam, orbit };
+window.__algo = { shape: () => ({ now: shape, base: BASE, share, APART, tie, links, goal }), shapeOf, gOf: i => mainOf(L[i]), S, K, run, choose, setFocus, setSub, setShow, setPick, viewPick, moodL, moodA, rated, ratedAlb, scopeOf, because, VIBE, vibes, U, cam, orbit };

@@ -113,18 +113,22 @@
     }
     const chart = (() => { const seen = new Set(); return [...L].sort((a, b) => b.fans - a.fans).filter(a => !seen.has(a.artist.n) && seen.add(a.artist.n)).slice(0, 120); })();
 
-    function today(person, seed, n) {
-      const rnd = mulberry(seed), sc = L.map(a => Math.pow(rnd(), 1 / Math.log10(a.fans + 10)));
+    /* STARTING OUT (Eric 12-29: "it has to look and feel good when they dont have data points"):
+       nothing known = records people recognise; the less known ones come in as more is.
+       fame(share) = how hard the popular lane leans on fans: 1 at nothing .. 0 at the most. */
+    const fame = share => Math.max(0, 1 - share / MAX) ** 1.5;
+    function today(person, seed, n, f = 0) {
+      const rnd = mulberry(seed), sc = L.map(a => Math.pow(rnd(), Math.exp(-f * 9 * popA[a.artist.n]) / Math.log10(a.fans + 10)));
       const by = (a, b) => sc[b.n] - sc[a.n], gs = genresOf(person), seen = new Set(), shelf = [];
       const lanes = gs.map(g => L.filter(a => a.genre === g).sort(by));
       for (let r = 0; r < n && lanes.length; r++) lanes.forEach((l, k) => { const a = l[r]; if (a && !seen.has(a)) { seen.add(a); shelf.push({ a, why: 'genre', genre: gs[k] }); } });
       if (shelf.length < n) L.filter(a => !seen.has(a)).sort(by).slice(0, n).forEach(a => shelf.push({ a, why: 'popular' }));
       const ch = chart.map(a => [rnd(), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-      const out = [], have = new Set();
+      const out = [], have = new Set(), who = new Set(), again = a => f > 0 && (who.has(a.artist.n) || !who.add(a.artist.n));      // starting out: one record an artist
       for (let i = 0; out.length < n; i++) {
         const s = shelf[i], c = ch[i]; if (!s && !c) break;
-        if (s && !have.has(s.a)) { have.add(s.a); out.push(s); }
-        if (c && !have.has(c)) { have.add(c); out.push({ a: c, why: 'chart' }); }
+        if (s && !have.has(s.a) && !again(s.a)) { have.add(s.a); out.push(s); }
+        if (c && !have.has(c) && !again(c)) { have.add(c); out.push({ a: c, why: 'chart' }); }
       }
       return out.slice(0, n);
     }
@@ -152,7 +156,7 @@
     // what Swipe deals: today()'s popular picks and taste()'s, woven by how much is known
     function feed(person, seed, n, share, sp, not) {
       const mine = share > 0 ? taste(person, seed, n, MIX, sp, not, true).map(x => ({ ...x, you: true })) : [], ids = new Set(mine.map(x => x.a));
-      return weave(today(person, seed, n * 2).filter(x => !ids.has(x.a)), mine, mine.length ? share : 0, n);
+      return weave(today(person, seed, n * 2, fame(share)).filter(x => !ids.has(x.a)), mine, mine.length ? share : 0, n);
     }
     // your artist → … → this one
     /* HYPER SPECIFIC (Eric 12-29): every pick has a reason, nothing is there for being popular.
@@ -184,6 +188,22 @@
       }
       return out;
     }
+    /* ONE GENRE, SUB-GENRE OR VIBE (Eric 12-29): the same two lanes as `feed` (for you and
+       popular, woven by how much is known), but only out of the albums that belong:
+       fit(album) = 0 (not in it) .. 1 (right in the middle of it). One album an artist
+       until they run out. */
+    const FIT = 5, IN = .8;                                                       // how much fitting counts; a for-you pick is in the nearest fifth of all artists
+    function within(person, seed, n, share, sp, not, fit) {
+      const rnd = mulberry(seed), pool = L.filter(a => fit(a) > 0 && !(not && not(a)));
+      const luck = pool.map(() => Math.log(-Math.log(rnd() || 1e-12))), by = f => pool.map((a, i) => [luck[i] - f(a), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+      const hit = by(a => LEAN * .6 * pop[a.n] + fame(share) * 9 * popA[a.artist.n] + FIT * fit(a)), near = sp.any ? by(a => LEAN_YOU * ((1 - MIX) * pop[a.n] + MIX * sp.rank[a.artist.n]) + FIT * fit(a)).filter(a => sp.rank[a.artist.n] >= IN && sp.hop[a.artist.n] <= 2) : [];
+      const out = [], got = new Set(), who = new Map(); let d = .5;
+      for (let round = 1; out.length < n && round <= 3; round++) {
+        const take = (l, you) => { const own = you && out.slice(-(OWN_EVERY - 1)).some(o => o.hop === 0), a = l.find(a => !got.has(a.id) && (who.get(a.artist.n) || 0) < round && !(own && sp.hop[a.artist.n] === 0)); if (!a) return false; got.add(a.id); who.set(a.artist.n, (who.get(a.artist.n) || 0) + 1); out.push({ a, you, why: you ? 'near' : 'scope', scoped: true, hop: sp.any ? sp.hop[a.artist.n] : 99 }); return true; };
+        while (out.length < n) { d += near.length ? share : 0; if (d >= 1) { d -= 1; if (take(near, true)) continue; } if (!take(hit, false)) break; }
+      }
+      return out;
+    }
     function path(sp, artist) { const p = [artist]; let i = artist.n; while (sp.from[i] >= 0 && p.length < 9) { i = sp.from[i]; p.unshift(A[i]); } return p; }
     // near = from the tenth of all artists that scores highest for this person's taste
     function stats(list, sp) {
@@ -199,7 +219,7 @@
       mine.forEach(g => A.filter(a => a.group === g).map(a => [Math.pow(rnd(), 1 / (popA[a.n] + .15)), a]).sort((x, y) => y[0] - x[0]).slice(0, 4 + Math.floor(rnd() * 3)).forEach(x => out.push(x[1])));
       return out.map(a => [rnd(), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
     }
-    return { A, L, N, OUT, specific, pop, popA, byId, find, key, spread, genresOf, today, taste, feed, path, stats, invent, weight: i => 1 / (1 + i * .08) };
+    return { A, L, N, OUT, specific, within, pop, popA, byId, find, key, spread, genresOf, today, taste, feed, path, stats, invent, weight: i => 1 / (1 + i * .08) };
   }
   // play counts → how much each artist says about you (0..1): all of it and the last year both count, softened so one song on repeat isn't everything. rows = [key, plays, lately]
   const watched = rows => { const m = i => Math.max(1, ...rows.map(r => r[i])), P = m(1), Y = m(2); return rows.map(r => [r[0], .7 * Math.sqrt(r[1] / P) + .3 * Math.sqrt(r[2] / Y)]); };

@@ -89,6 +89,7 @@
       window.ARCHIVE = (window.ARCHIVE || []).concat(add);
       window.SEARCH_INDEX = null;                         // search memoises the archive
     },
+    vibes: VIBES,                                        // read by tools/build_algo_vibes.js
     tabs: ['Popular', 'Vibe', 'Genre', 'Decade'],
     words: t => t === 'Vibe' ? Object.keys(VIBES) : t === 'Genre' ? GENRES : t === 'Decade' ? decades().map(x => x.name) : [],
     // what opens under a word ("All" is added by whoever draws it)

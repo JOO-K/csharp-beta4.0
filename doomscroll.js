@@ -1355,7 +1355,7 @@
     const first = DS.active === -1;                // a fresh deal (-2 = a pruned card handing over)
     DS.active = i;
     cullBgs(DS.scroller, '.ds-bg', i);
-    if (window.SD_MAP) SD_MAP.on(onMap() ? DS.given.indexOf(DS.list[i]) : -1); else window.sdFresh.seen(DS.list[i]);
+    if (window.SD_MAP) SD_MAP.on(onMap() ? DS.given.indexOf(DS.list[i]) : -1, DS.list[i]); else window.sdFresh.seen(DS.list[i]);
     swapFixCd(DS.list[i], first);
     placeFixCd();
     promoVeil();
@@ -1587,7 +1587,7 @@
       if (e.target.classList && e.target.classList.contains('ds-tracks')) fadeTracks(e.target);
     }, true);
     if (window.SD_HELLO) { window.SD_HELLO = false; if (!resume) hello(root); }
-    if (window.SD_MAP) { mapGiven(); root.addEventListener('pointerdown', wakeVolume, true); }   // the frame's first tap wakes the sound
+    if (window.SD_MAP) { mapGiven(); const p = SD_MAP.picked && !DS.pick && SD_MAP.picked(); if (p) { DS.pick = { ...p, list: null, map: DS.given.length > 0 }; DS.mode = 'pick'; } root.addEventListener('pointerdown', wakeVolume, true); }   // the frame's first tap wakes the sound
     if (window.SDRain) SDRain.mount(root);          // does nothing unless Rain is on
     deal(resume);
     cancelAnimationFrame(DS.raf);
@@ -2150,6 +2150,7 @@
     DS.pick = { tab, w, sub, list: null };
     DS.mode = 'pick';
     if (DS.audio) DS.audio.pause();
+    mapPick(DS.pick);
     deal();
   }
   window.sdDoomGenreSheet = function () { if (!DS.root) return; haptic(); pickOpen() ? closePick() : openPick(); };
@@ -2245,15 +2246,30 @@
   /* ON THE MAP (algo.html, 12-28): the same page in a frame, its Popular feed being the
      list the map dealt (SD_MAP.rows), in that order and nothing added, so card 5 here is
      cover 5 there. on / off tell the map which one plays and which had no preview. */
-  const onMap = () => !!(window.SD_MAP && DS.given && DS.mode === 'foryou');
+  const onMap = () => !!(window.SD_MAP && DS.given && (DS.mode === 'foryou' || (DS.mode === 'pick' && DS.pick && DS.pick.map)));
+  /* a genre or vibe picked here is dealt by the map (12-29), which shows how; false = it
+     knows too few of those albums, and the usual Deezer list plays. null = back to Popular. */
+  function mapPick(p) {
+    if (!window.SD_MAP || !SD_MAP.pick) return;
+    const its = !!p && (p.tab === 'Genre' || p.tab === 'Vibe'), ok = SD_MAP.pick(its ? { tab: p.tab, w: p.w, sub: p.sub || '' } : null);
+    if (p) p.map = its && ok;
+    mapGiven();
+  }
   function mapGiven() {
     DS.given = SD_MAP.rows().map(m => { const r = adoptGenre(DZ_ALL, [m])[0]; if (r && r._gfill && m.g) r.genre = m.g; if (r) r._why = m.why || ''; return r; }).filter(Boolean);
   }
   if (window.SD_MAP) window.sdDoomMap = {
-    refresh() { mapGiven(); paintModeBtns(); if (DS.root && DS.mode === 'foryou') { if (DS.audio) DS.audio.pause(); deal(); } },
+    refresh() { mapGiven(); paintModeBtns(); if (DS.root && onMap()) { if (DS.audio) DS.audio.pause(); deal(); } },
+    // chosen on the map's left side (12-29): the same as choosing it in the picker here
+    pick(p) {
+      if (!DS.root) { DS.pick = null; DS.mode = 'foryou'; SD_MAP.pick(p); goWall(); return; }      // on another page: Swipe opens on it
+      closePick(true);
+      if (p) choose(p.tab, p.w, p.sub || '');
+      else if (DS.mode === 'foryou') mapPick(null); else window.sdDoomForYou();
+    },
     go(i, tries) {
       if (!DS.root) { if (!tries) goWall(); if ((tries || 0) < 40) setTimeout(() => window.sdDoomMap.go(i, (tries || 0) + 1), 60); return; }
-      if (DS.mode !== 'foryou') { DS.mode = 'foryou'; deal(); }
+      if (!onMap()) { DS.mode = 'foryou'; deal(); }
       const j = DS.list.indexOf(DS.given[i]); if (j < 0) return;
       if (j >= DS.shown) appendBatch(j + 2 - DS.shown);
       wakeVolume();
@@ -2289,6 +2305,18 @@
      (resume) keeps the order you left. Nothing came → Popular, with a word. */
   function dealPicked(resume) {
     const p = DS.pick, tok = ++DS.gfTok;
+    if (p.map) {
+      const go = () => { const real = p.real || [], g = DS.given.slice(), out = []; let i = 0; g.forEach(a => { if (real[i]) out.push(real[i++]); out.push(a); }); p.list = out; build(resume); };
+      if (!SD_MAP.real() || p.real) { go(); return; }
+      // too few on the map: every other card is from Deezer's own list for it
+      const late = new Promise(r => setTimeout(r, 6000, []));
+      Promise.race([SDPicks.albums(p.tab, p.w, p.sub).catch(() => []), late]).then(l => {
+        const here = new Set(DS.given.map(a => a.artist + '|' + a.album)); p.real = l.map(a => [Math.random(), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]).filter(a => !here.has(a.artist + '|' + a.album)).slice(0, 40);
+        if (p.real.length) SDPicks.adopt(p.real, p.tab === 'Genre' ? p.sub || p.w : '');
+        if (tok === DS.gfTok && DS.root && DS.pick === p && DS.mode === 'pick') { SD_MAP.real(p.real.length); go(); }
+      });
+      return;
+    }
     const mix = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
     if (p.tab === 'Popular') {                      // Friends / Listen later: in their own order
       if (!resume || !p.list) p.list = MINE[p.w]();
@@ -2315,6 +2343,7 @@
     DS.mode = 'foryou';
     if (DS.audio) DS.audio.pause();
     haptic();
+    mapPick(null);
     deal();
   };
 

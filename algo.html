@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="algo.css?v=27">
+<link rel="stylesheet" href="algo.css?v=31">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
 <body>
@@ -23,6 +23,11 @@
 <div id="picks" aria-hidden="true"></div>
 <div id="tags" aria-hidden="true"><p id="tag-now"><b></b><span></span></p><p id="tag-next"><b>Next</b><span></span></p></div>
 
+<div id="corner">
+  <svg id="mini" viewBox="-85 -85 170 170" hidden aria-hidden="true"></svg>
+  <div id="how" hidden aria-live="polite"></div>
+</div>
+
 <div id="key"><p id="key-blob" hidden>Joined or gold line: shared fans</p></div>
 
 <aside id="side">
@@ -30,6 +35,11 @@
 
   <section>
     <p class="user" id="user"><b>@ericd</b><span></span></p>
+    <div class="words small">
+      <button type="button" id="up">Upload Spotify files</button>
+      <input id="file" type="file" accept=".json,.csv" multiple hidden>
+    </div>
+    <p class="note" id="note" aria-live="polite"></p>
     <div class="words" id="who"></div>
   </section>
 
@@ -42,20 +52,6 @@
   <section id="picksby-sec">
     <h2>Swipe picks</h2>
     <div class="words" id="picksby"><button type="button" data-p="0">Standard</button><button type="button" data-p="1">Hyper specific</button></div>
-  </section>
-
-  <section>
-    <h2>Genre</h2>
-    <div class="words" id="genre"></div>
-  </section>
-
-  <section>
-    <div class="arts" id="arts" tabindex="0" aria-label="Artists"></div>
-    <div class="words small">
-      <button type="button" id="up">Upload Spotify files</button>
-      <input id="file" type="file" accept=".json,.csv" multiple hidden>
-    </div>
-    <p class="note" id="note" aria-live="polite"></p>
   </section>
 
   <section>
@@ -78,18 +74,32 @@
     <div class="words" id="colour"><button type="button" data-c="0" class="on">Covers</button><button type="button" data-c="1">Popularity</button></div>
     <div class="ramp" id="ramp" hidden><i></i><span>Fewer fans</span><span>More</span></div>
   </section>
+
+  <section>
+    <h2>Genre</h2>
+    <div class="words" id="genre"></div>
+  </section>
+
+  <section>
+    <h2>Vibe</h2>
+    <div class="words" id="vibe"></div>
+  </section>
+
+  <section>
+    <div class="arts" id="arts" tabindex="0" aria-label="Artists"></div>
+  </section>
 </aside>
 
 <footer id="feeds">
   <button type="button" id="dockgrip" aria-label="Swipe today row" aria-expanded="true"></button>
-  <div class="feed" data-m="today"><div class="fh"><b>Swipe today</b><span></span></div><ol></ol></div>
+  <div class="feed" data-m="today"><div class="fh"><b></b><button type="button" id="again">Deal again</button></div><ol></ol></div>
   <div class="feed" data-m="mine"><div class="fh"><b>Your history</b><span></span></div><ol></ol></div>
-  <button type="button" id="again">Deal again</button>
 </footer>
 <div id="deck"><p id="deck-load"></p><iframe id="swipe" title="Their Swipe page" allow="autoplay; clipboard-write"></iframe><div id="grip" title="Drag to move. Double-click to put it back."></div></div>
 <div id="info" aria-live="polite"></div>
 <div id="tip" hidden></div>
-<script src="algo-core.js?v=8"></script>
-<script type="module" src="algo.js?v=35"></script>
+<script src="genrelists.js?v=1"></script>
+<script src="algo-core.js?v=10"></script>
+<script type="module" src="algo.js?v=39"></script>
 </body>
 </html>
