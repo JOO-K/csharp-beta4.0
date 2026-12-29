@@ -9594,8 +9594,92 @@ function putDraft(key, d) {
   const all = logDrafts();
   const empty = !d.rating && !d.listened && !d.later && !d.fav
              && !(d.text || '').trim() && !(d.songs || []).length;
-  if (empty) delete all[key]; else all[key] = { ...d, updated: Date.now() };
+  /* WHERE IT CAME FROM survives an edit (12-28): the sheet rebuilds a draft from
+     scratch, so the import marks are carried over. favFrom = who gave it the
+     heart: 'import' (played a lot / saved there) or 'me'; a heart you take off
+     and put back is yours. */
+  const was = all[key] || {};
+  if (empty) delete all[key];
+  else {
+    const o = { ...d, updated: Date.now() };
+    ['imported', 'seed'].forEach(k => { if (was[k] && !o[k]) o[k] = was[k]; });
+    if (!o.fav) delete o.favFrom;
+    else o.favFrom = was.fav ? (was.favFrom || o.favFrom || (was.imported ? 'import' : 'me')) : (o.favFrom || 'me');
+    all[key] = o;
+  }
   try { localStorage.setItem(SDLOG_STORE, JSON.stringify(all)); } catch (e) {}
+  sdMyListsSoon();
+  if (window.SDTaste) SDTaste.touch();   // Swipe leans further toward you (swipe-taste.js)
+}
+/* ERIC'S SPOTIFY, IN HIS OWN LISTS (12-28: "i dont see my profile in the mobile
+   demo with my updates"). His screenshot (personas/taste/eric.csv, most played
+   first) only ever dealt the shelf. Once per browser it is written like an
+   import: every album Listened, the ten most played also a favourite, filed
+   under Favorites > Imported. Only fills what's empty; `seed` keeps it off the
+   other demo people. */
+const SD_SEED_KEY = 'sd-seed-spotify-v1', SD_SEED_FAVS = 10;
+function sdSeedSpotify() {
+  try {
+    if (localStorage.getItem(SD_SEED_KEY)) return;
+    const p = personaById('eric'); if (!p) return;
+    const all = logDrafts();
+    p.albums.forEach((a, i) => {
+      const key = logKey({ title: a.album, subtitle: a.artist });
+      const was = all[key], d = was || { rating: 0, listened: false, later: false, fav: false, text: '', songs: [], seed: 'eric', updated: 1e12 - i };
+      if (was && was.fav && !was.favFrom) d.favFrom = was.imported ? 'import' : 'me';
+      d.listened = true; d.imported = d.imported || 'Spotify';
+      if (i < SD_SEED_FAVS && !d.fav) { d.fav = true; d.favFrom = 'import'; }
+      d.image = d.image || a.image;
+      d.snap = d.snap || { year: a.year || 0, genre: a.genre || '', tracks: a.tracks || 10, image: a.image || '', deezerId: a.deezerId, artistId: a.artistId };
+      all[key] = d;
+    });
+    localStorage.setItem(SDLOG_STORE, JSON.stringify(all));
+    localStorage.setItem(SD_SEED_KEY, '1');
+  } catch (e) {}
+}
+/* AND HIS YOUTUBE (12-28: "inject this into my profile"): swipe-own.json, four years of
+   plays by album, most played first. Same rules as an import: all Listened, 25+ plays
+   (at most 40) also a favourite under Imported, only what's empty is filled, once per
+   browser. It arrives after the first paint, so the screens are drawn again.
+   v2 (12-29) = his Takeout, back to 2021. An album already there is only touched if he
+   hasn't since (`updated` is still the seed's own), so nothing he took off comes back. */
+const SD_YT_KEY = 'sd-seed-youtube-v2', SD_YT_FAV = 25, SD_YT_FAVS = 40;
+async function sdSeedYouTube() {
+  try {
+    if (localStorage.getItem(SD_YT_KEY) || !personaById('eric')) return;
+    const own = (await (await fetch('swipe-own.json?v=2')).json()).eric; if (!own) return;
+    const all = logDrafts();
+    own.albums.forEach(([title, artist, id, artistId, img, year, genre, plays], i) => {
+      const key = logKey({ title, subtitle: artist }), image = `https://cdn-images.dzcdn.net/images/cover/${img}/1000x1000-000000-80-0-0.jpg`;
+      const was = all[key]; if (was && was.imported === 'YouTube' && !(was.updated > 1e12 && was.updated <= 1e12 + 1000)) return;
+      const d = was || { rating: 0, listened: false, later: false, fav: false, text: '', songs: [], seed: 'eric', updated: 1e12 + 1000 - Math.min(i, 998) };
+      if (was && was.fav && !was.favFrom) d.favFrom = was.imported ? 'import' : 'me';
+      d.listened = true; d.imported = d.imported || 'YouTube';
+      if (plays >= SD_YT_FAV && i < SD_YT_FAVS && !d.fav) { d.fav = true; d.favFrom = 'import'; }
+      d.image = d.image || image;
+      d.snap = d.snap || { year: year || 0, genre: genre || '', tracks: 10, image, deezerId: id, artistId };
+      all[key] = d;
+    });
+    localStorage.setItem(SDLOG_STORE, JSON.stringify(all));
+    localStorage.setItem(SD_YT_KEY, '1');
+    if (window.SDTaste) SDTaste.touch();
+    if (window.ACTIVE_PERSONA === 'eric' && !window.PROFILE_GUEST) { if (document.querySelector('.app-screen.s-prof2')) sdRerender(); sdMyListsSoon(); }
+  } catch (e) {}
+}
+/* YOUR LISTS FOR THE ALGORITHM PAGE (algo.html, 12-28): what your profile's
+   Favorites / Listened / Listen later hold and the reviews you really posted,
+   as [artist, album, rating]. It listens for this key, so a heart pressed here
+   moves the map in the other tab. */
+let _sdMyT = 0;
+function sdMyListsSoon() { clearTimeout(_sdMyT); _sdMyT = setTimeout(sdMyLists, 250); }
+function sdMyLists() {
+  if (window.PROFILE_GUEST || !['eric', 'me'].includes(window.ACTIVE_PERSONA) || typeof profPicksLists !== 'function') return;
+  try {
+    const L = profPicksLists(window.PROFILE), all = logDrafts(), row = r => [r.artist, r.album, r.rating || 0];
+    const reviews = Object.keys(all).filter(k => k.indexOf('album::') === 0 && (all[k].rating > 0 || (all[k].text || '').trim()))
+      .map(k => { const [, album, artist] = k.split('::'); return [artist, album, all[k].rating || 0]; });
+    localStorage.setItem('sd-my-lists', JSON.stringify({ reviews, fav: L.albums.concat(L.imported).map(row), listened: L.listened.filter(r => r.mine).map(row), later: L.later.map(row) }));
+  } catch (e) {}
 }
 // The sheet as it stands, in the shape both stores keep.
 function logSnapshot() {
@@ -13863,6 +13947,7 @@ function personaProfile(p) {
      on (profMineLoad), so an edit survives the app reloading itself. */
   Object.assign(P, { favs: [], favSongs: [], favSongsOwn: true, favArtists: [], favArtistsOwn: true, pins: [], tags: [], skin: null });
   profMineLoad(p.id);
+  sdMyListsSoon();
 }
 /* YOUR PROFILE EDITS, KEPT (12-15). In memory they died on every reload — and the
    home-screen app reloads on each update — so a saved theme or album "didn't
@@ -13878,6 +13963,7 @@ function profMineSave() {
   const all = profMineAll(), P = window.PROFILE, out = {};
   PROF_MINE_FIELDS.forEach(k => { if (P[k] !== undefined) out[k] = P[k]; });
   all[window.ACTIVE_PERSONA || 'you'] = out;
+  sdMyListsSoon();
   try { localStorage.setItem(PROF_MINE_KEY, JSON.stringify(all)); }
   catch (e) {   // a big uploaded photo can overflow storage: keep everything else
     delete out.pic; all[window.ACTIVE_PERSONA || 'you'] = out;
@@ -14197,6 +14283,8 @@ window.devBoxCopy = function (btn) {
 // the UI, so booting into it would leave every button unlit.
 function initPersonas() {
   if (!(window.PERSONAS || []).length) return;
+  sdSeedSpotify();
+  sdSeedYouTube();
   svcRestore();          // a connected service's taste is the `me` persona
   applyPersonaSkins();
   let saved = '';

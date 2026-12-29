@@ -1,0 +1,181 @@
+/* algo.html: how Swipe picks. Dark, DM Sans, plain words that light up when on. */
+:root { --bg: #0c0c0d; --ink: #ece6da; --dim: #97928a; --faint: #5d5a55; --line: #262524; --gold: #e8a83c; --side: 272px; --dock: 114px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 400 13px/1.45 'DM Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
+[hidden] { display: none !important; }
+#cloud { position: fixed; left: var(--side); top: 0; width: calc(100vw - var(--side)); height: calc(100vh - var(--dock)); display: block; cursor: grab; touch-action: none; }
+#cloud:active { cursor: grabbing; }
+#cloud.hit { cursor: pointer; }
+#names, #picks, #trail, #tags { position: fixed; left: var(--side); top: 0; right: 0; bottom: var(--dock); overflow: hidden; pointer-events: none; }
+#names span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--ink); text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 1px 2px var(--bg); transition: opacity .3s; }
+/* genre view: the genre over its circle (press = go there), the sub-genre in its disc */
+#names .g { position: absolute; left: 0; top: 0; padding: 0; white-space: nowrap; font-size: 16px; font-weight: 700; letter-spacing: -.2px; line-height: 1.2; color: var(--ink); text-align: center; pointer-events: auto; text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg); transition: opacity .3s; }
+#names .g em { display: block; font-style: normal; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--dim); }
+#names .g.tiny { font-size: 13px; }
+#names .g.none { color: #8d887f; }
+#names .g:hover { color: var(--gold); }
+#names .s { font-weight: 600; }
+#names .mix { color: var(--gold); }
+#names .s em { display: none; font-style: normal; font-size: 11.5px; font-weight: 500; line-height: 1.2; color: #cfc9be; }
+#names .axis { font-size: 13px; font-weight: 500; color: #cfc9be; }
+#names .open { font-size: 14px; line-height: 1.2; text-align: center; }
+#names .open em { display: block; }
+#names .open:not(.who) { cursor: pointer; }
+#names .open:not(.who):hover { color: var(--gold); }
+#names .sub { font-size: 18px; }
+#names .sub small { display: block; font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: #cfc9be; }
+#picks i { position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 4px; background: #222 center/cover; box-shadow: 0 0 0 1.5px var(--ink), 0 6px 18px rgba(0,0,0,.6); }
+#picks i.yours, #feeds li.yours img { box-shadow: 0 0 0 2px var(--gold); }
+/* what's playing on the phone, the way to the next one, and the next one */
+#feeds li.now img { box-shadow: 0 0 0 3px var(--gold); }
+#picks i.now { border-radius: 7px; box-shadow: 0 0 0 3px var(--gold), 0 0 0 7px rgba(232,168,60,.28), 0 10px 34px rgba(0,0,0,.8); }
+#picks i.next { box-shadow: 0 0 0 2.5px var(--ink), 0 8px 24px rgba(0,0,0,.7); }
+#trail { width: calc(100vw - var(--side)); height: calc(100vh - var(--dock)); }
+#trail path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--bg)); }
+#trail circle { fill: #fff; }
+#trail .b1 { stroke-width: 2; opacity: .4; }
+#trail .b2 { stroke-width: 1.5; opacity: .2; }
+#tags p { position: absolute; left: 0; top: 0; margin: 0; max-width: 190px; text-align: center; line-height: 1.25; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg), 0 1px 2px var(--bg); }
+#tags b, #tags span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tags b { font-size: 14px; font-weight: 700; }
+#tags span { font-size: 12.5px; color: #cfc8bb; }
+#tag-next b { font-size: 12px !important; font-weight: 600 !important; }
+#picks i.hot { box-shadow: 0 0 0 3px #fff; }
+/* swipe path: the 40 alone, numbered; why the playing one is there, and the artists behind it */
+.path #picks i::after { content: attr(data-n); position: absolute; left: calc(100% + 5px); top: 50%; transform: translateY(-50%); color: var(--ink); font: 700 12px/1 'DM Sans', sans-serif; text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg), 0 0 6px var(--bg); }
+.path #picks i.now::after { left: calc(100% + 12px); color: var(--gold); font-size: 15px; }
+#picks .src { position: absolute; left: 0; top: 0; margin: 0; text-align: center; line-height: 1.25; transform-origin: 50% 20px; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg), 0 1px 2px var(--bg); visibility: hidden; max-width: 130px; width: max-content; }
+#picks .src span { display: block; width: 40px; height: 40px; margin: 0 auto 3px; border-radius: 50%; background: #222 center/cover; box-shadow: 0 0 0 2px var(--gold), 0 6px 18px rgba(0,0,0,.6); }
+#picks .src b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; }
+#trail .src { stroke: var(--gold); stroke-width: 1.8; opacity: .85; visibility: hidden; }
+#trail .leg { stroke-width: 1.3; visibility: hidden; filter: none; }
+#feeds li.gone img { opacity: .3; }
+
+#side { position: fixed; left: 0; top: 0; bottom: 0; width: var(--side); padding: 16px 20px 20px; border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+.back { display: inline-flex; align-items: center; gap: 7px; color: var(--dim); text-decoration: none; font-size: 12px; }
+.back img { width: 16px; height: 16px; opacity: .7; }
+.back:hover { color: var(--ink); }
+section { margin-top: 21px; }
+h2 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--faint); color: #7d7972; }
+.words { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.words button { font-size: 15px; font-weight: 600; color: #7d7972; padding: 2px 0; transition: color .15s; }
+.words button:hover { color: #c5bfb4; }
+.words button.on { color: var(--ink); }
+.words sup { font-size: 10.5px; font-weight: 500; margin-left: 3px; vertical-align: 5px; line-height: 0; }
+#from { gap: 4px 14px; }
+#from button.none { color: #55524d; }
+#from button.none.on { color: #8d887f; }
+.words.small { margin-top: 10px; }
+.words.small button { font-size: 13px; color: var(--ink); text-decoration: underline; text-decoration-color: #55524d; text-underline-offset: 3px; }
+/* one artist a line, eight in view, the rest by scrolling (Eric 12-29) */
+.arts { max-height: 224px; overflow-y: auto; scrollbar-width: none; --l: 0px; --r: 0px; mask-image: linear-gradient(180deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+.arts::-webkit-scrollbar { display: none; }
+.arts[hidden] { display: none; }
+.arts.l { --l: 34px; }
+.arts.r { --r: 76px; }
+.arts:focus-visible { outline: 1px solid var(--dim); }
+.arts span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 700; letter-spacing: -.3px; line-height: 1.4; }
+.arts span.off { color: #7d7972; }
+#genre { gap: 2px 14px; }
+#genre button { font-size: 14px; }
+#genre button.none { color: #55524d; }
+#genre button.none.on { color: var(--ink); }
+.note { margin: 8px 0 0; color: var(--dim); font-size: 12px; }
+.note:empty { display: none; }
+.ramp { display: grid; grid-template-columns: 1fr auto; margin-top: 8px; color: var(--dim); font-size: 12px; }
+.ramp i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #4a3a20, #f7c768); margin-bottom: 4px; }
+
+#feeds { position: fixed; left: var(--side); right: 0; bottom: 0; height: var(--dock); border-top: 1px solid var(--line); background: var(--bg); padding: 10px 0 8px 20px; }
+.feed { height: 95px; }
+/* the handle on its top edge: pull or press to fold the row to its first line */
+#dockgrip { position: absolute; z-index: 1; left: 50%; top: -9px; width: 96px; height: 20px; margin-left: -48px; padding: 0; cursor: ns-resize; touch-action: none; }
+#dockgrip::after { content: ''; position: absolute; left: 50%; top: 7px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: #6b675f; transition: background .2s; }
+#dockgrip:hover::after { background: var(--ink); }
+#feeds .fh b { cursor: pointer; }
+#feeds.low ol { visibility: hidden; }
+.fh { display: flex; align-items: baseline; gap: 10px; padding: 0 0 7px; color: #7d7972; max-width: calc(100% - 110px); white-space: nowrap; }
+.fh b { font-size: 15px; font-weight: 600; }
+.fh span { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.feed.on .fh b { color: var(--ink); }
+.feed.on .fh span { color: var(--dim); }
+.feed ol { list-style: none; margin: 0; padding: 3px 20px 3px 3px; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; opacity: .42; transition: opacity .25s; }
+.feed.on ol, .feed ol:hover { opacity: 1; }
+.feed li { flex: 0 0 54px; height: 54px; }
+.feed li img { width: 54px; height: 54px; border-radius: 4px; display: block; cursor: pointer; background: #1c1b1a; transition: opacity .2s; }
+.feed li.wait img { opacity: 0; }
+.feed li.hot img { box-shadow: 0 0 0 2px #fff; }
+#again { position: absolute; right: 20px; top: 9px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: #55524d; text-underline-offset: 3px; }
+
+#tip { position: fixed; z-index: 20; left: 0; top: 0; max-width: 270px; padding: 9px 12px 10px; background: #191918; border: 1px solid #33312e; border-radius: 7px; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+#tip b { display: block; font-weight: 600; font-size: 13.5px; line-height: 1.3; }
+#tip span { display: block; color: var(--dim); }
+#tip p { margin: 6px 0 0; }
+.user { margin: 0 0 10px; }
+.user b { display: block; font-size: 19px; font-weight: 700; letter-spacing: -.3px; line-height: 1.25; }
+.user span { color: var(--dim); font-size: 12.5px; }
+
+/* what the lines are */
+#key { position: fixed; left: calc(var(--side) + 20px); bottom: calc(var(--dock) + 14px); pointer-events: none; color: var(--dim); font-size: 12.5px; }
+#key p { margin: 4px 0 0; display: flex; align-items: center; gap: 9px; }
+#key i { width: 22px; height: 2px; border-radius: 1px; background: var(--ink); }
+
+/* the loader: over the map's own area, gone once both files are in */
+#load { position: fixed; left: var(--side); right: 0; top: 0; bottom: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity .5s; }
+#load.done { opacity: 0; pointer-events: none; }
+#load p { margin: 0; font-size: 17px; font-weight: 500; }
+#load p b { font-weight: 700; }
+#load .bar { width: min(320px, 70%); height: 4px; border-radius: 2px; background: #2a2927; overflow: hidden; }
+#load .bar i { display: block; height: 100%; border-radius: 2px; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; transition: transform .15s linear; }
+#load span { color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  :root { --side: 0px; }
+  #side { width: auto; right: 0; bottom: auto; max-height: 45vh; border: 0; border-bottom: 1px solid var(--line); background: var(--bg); z-index: 4; }
+  #deck { display: none; }
+  #trail, #tags { display: none; }
+  #cloud, #names, #picks { top: 45vh; height: calc(55vh - var(--dock)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* only yours: no suggestions, so no feed, no lines */
+.feed[data-m="mine"], .only .feed[data-m="today"], .only #again, .only #key { display: none; }
+.only .feed[data-m="mine"] { display: block; }
+
+/* the app's own Swipe page, dealt this person's list: a phone floating over the map
+   (Eric 12-28), so the row at the bottom has the whole width. Sized by fitDeck. */
+#deck { position: fixed; z-index: 3; right: 20px; top: 16px; overflow: hidden; border-radius: 28px; background: #151514; box-shadow: 0 0 0 1px #3a3835, 0 18px 50px rgba(0,0,0,.6); }
+#swipe { display: block; width: 380px; height: 740px; border: 0; transform-origin: 0 0; opacity: 0; transition: opacity .4s; }
+#deck.on #swipe { opacity: 1; }
+/* the top middle, between the feed's name and the search icon: drag the phone by it */
+#grip { position: absolute; top: 0; left: 34%; width: 38%; height: 52px; cursor: grab; touch-action: none; }
+#grip::after { content: ''; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: #fff; opacity: .35; transition: opacity .2s; }
+#grip:hover::after, #deck.is-held #grip::after { opacity: .85; }
+#deck.is-held { box-shadow: 0 0 0 1px #57544f, 0 28px 70px rgba(0,0,0,.75); } #deck.is-held #grip { cursor: grabbing; }
+#deck-load { position: absolute; left: 0; right: 0; top: 48%; margin: 0; text-align: center; color: var(--dim); }
+#deck.on #deck-load { opacity: 0; }
+
+.path #tag-now { padding: 2px 8px 4px; border-radius: 8px; background: rgba(12,12,12,.78); }
+
+/* the album's facts: bare text, right-aligned in the lower right corner, under the phone (`right` is
+   set by placeInfo). All in em: the one font-size grows with the window (Eric reads it on a 4K screen) */
+#info { position: fixed; z-index: 2; right: 20px; bottom: calc(var(--dock) + 14px); width: 27em; font-size: clamp(13.5px, min(1.3vh, .85vw), 20px); text-align: right; pointer-events: none; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg), 0 1px 2px var(--bg); }
+/* the ARTIST's fans on Deezer (Eric asked for monthly listeners: nobody we use gives those out) */
+#info .fans { margin-bottom: .4em; color: #b3ada2; }
+#info .fans b { font-size: 1.35em; font-weight: 700; color: var(--ink); letter-spacing: -.2px; }
+#info .top { display: flex; flex-direction: row-reverse; gap: .85em; align-items: center; }
+#info img { flex: none; width: 5.4em; height: 5.4em; border-radius: 5px; background: #222; object-fit: cover; }
+#info .top div { min-width: 0; }
+#info .top b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1.35em; font-weight: 700; line-height: 1.18; letter-spacing: -.2px; }
+#info .top span { display: block; margin-top: .1em; font-size: 1.05em; }
+#info .top .dim { color: #b3ada2; font-size: .9em; }
+#info p { margin: 0; line-height: 1.42; }
+#info .why b { color: var(--ink); font-weight: 700; }
+#info .why { text-wrap: balance; margin: .55em 0 .1em; font-weight: 500; line-height: 1.32; color: var(--gold); }
+#info .row { margin-top: .3em; }
+#info i { font-style: normal; color: #b3ada2; white-space: nowrap; }
+#info .row > * + * { margin-left: .5em; }
+#info button { display: inline; padding: 0; pointer-events: auto; font-size: 1em; font-weight: 600; line-height: inherit; white-space: nowrap; color: var(--ink); text-shadow: inherit; }
+#info button:hover { color: var(--gold); }
+@media (max-width: 760px) { #info { left: 12px; right: 12px !important; width: auto; } }

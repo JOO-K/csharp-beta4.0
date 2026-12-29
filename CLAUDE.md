@@ -46,6 +46,64 @@
 > popup, sorted by Reviews / Favorite / Listened / Listen later (`sdDoomFriendsTab`).
 > Replaces the 12-04 ring round the CD described further down. Data is still MOCK.
 >
+> **NO UPPER-LEFT TOOLS (2026-12-28)** — Onboarding / Feedback on the desktop viewer
+> are `.tb-dev` now, so the corner is empty unless `?tools` is on the URL.
+>
+> **HOW SWIPE PICKS (2026-12-28)** — `algo.html` (+ algo.js / algo.css / algo-core.js), a point cloud of ~6,300 real
+> albums opened by the **Algorithm** button, upper left on the desktop viewer. algo-core.js holds both rules:
+> `today()` = what Swipe does now, `taste()` = a PROPOSAL (taste flows from your artists along Deezer's related-artist
+> links, mixed with popularity). **Swipe itself is unchanged.** Data = algo-map.json + images/algo-covers.webp, built by
+> `python tools/build_algo_map.py` (~8 min the first time, then cached); bump the `?v=` in algo.js after a rebuild.
+> Eric's artists = personas/taste/eric.csv (Spotify screenshot: names in order, no play counts). Uploads go through
+> import.js's `sdImportRead` and stay in the page. Swipe's own "popularity" for Deezer albums is seeded off the title
+> (`dzRecord`); the map uses real fan counts.
+> GROUPED BY Genre (default) | Listeners: genre = SD_GENRE_TREE's genres as balls in 3D, sub-genres as balls inside, volume = THE PERSON'S TASTE (`shapeOf`, algo.js, per person, eased; genres they barely touch, tie < RIM, go round the outside by their relatives; the map file's own sizes = albums, used for Blank),
+> distance = how little two genres overlap (`genre_places` / `spread_out`: shared-listener links + artists tagged as both; the build prints the rank correlation, -0.81 on 12-28). Gold lines = fans of your artist also like this one, white = deal order (key bottom left). tools/algo_genres.py tags artists from genrelists.js's playlists
+> (about a third); the rest are guessed from linked artists (`guess`, said in the tooltip). Two playlists are ignored as
+> mislabelled: 'Surf rock' (general rock) and 'Asian Music' (a third Stray Kids). Swipe's Genre picker still uses them.
+> BASED ON (Eric only): Spotify / Reviews / Favorites / Listened / Listen later, each on or off. The app leaves your
+> profile's real lists in `sd-my-lists` (`sdMyLists`, app.js, after every putDraft); algo.js reads it and follows live.
+> 12-28 LATER: no title/lead, no Mix, no 'With taste' row, artists can't be added or removed. Bottom = Swipe today only.
+> RIGHT = the app's real Swipe page, a phone floating over the map, in a frame (`index.html?screen=wall&norec&swipeof=<id>`): `SD_MAP` (index.html's storage
+> shim) + `sdDoomMap` (doomscroll.js) deal it the same 40 in the same order as the Popular tab. Eric's frame uses his real hearts; anyone
+> else's storage is in memory only. The playing album is big + gold on the map with a line to the next and faint ones for the last two moves (`drawTrail`). GENRE (`S.focus`) = that bubble alone + their artists in it by sub-genre.
+> BUBBLES: Mixed (default, Eric 12-29) | Apart (`S.mixed`, #mixed). MIXED = `shapeMixed`: an artist can be two genres (`mix` in algo-map.json: [artist, other sub-genre, share %]);
+> a sub-genre can be a mix by nature (`cross`: hyperpop, jazz rap). Set in tools/algo_genres.py: `TWO` (by hand) > playlists' votes > `CROSS`. Two bubbles cross only if this person's
+> mixes of the two are >= LINK of their taste, never deeper than DEEP; every other pair stays clear. Genres that mix with nothing of theirs go round the outside. ONE GENRE OPEN (12-29, Eric: metaballs) = `focusShape` + `drawSkin` (three's MarchingCubes): placed on a MOOD COMPASS (dark-bright, calm-intense, acoustic-electronic; `MOOD` = every sub-genre rated 0-10 by hand, a new sub-genre needs a line there), relative to that genre. Blobs melt together where artist links say related (KIN) and they're near (NECK), a thin gold line if far; gold = plays. Weight is split between both genres, so the percentages differ a little from Apart (`shapeApart`, the 12-28 layout).
+> ONE SUB-GENRE OPEN (12-29; `S.sub` = its body, `setSub`, `leadsOf`): press its name or its ball; a ball = an artist (theirs first, 20 at most, the rest sit with whoever they share most fans with), same compass. Artist moods are ESTIMATED (`moodF`: the sub-genre's, pulled toward related artists). Back = the title or Esc. `placeAxes` runs each axis on until its word clears the balls.
+> ALBUM FACTS (12-29; `#info`, `showInfo`, `ties`): bare text (Eric: no box), lower right above the bottom row, the phone above it in the upper right. Follows what's playing; any album pressed in any mode takes its place. Eric wants more association facts there over time: add a row in `ties` and room in `infoRoom`. Right-aligned, names up to 3 lines then +n, sized in em off the window (4K).
+> SWIPE PICKS (12-29, Eric): Standard | **Hyper specific** (`specific()`, per person in `sd-map-specific`, on for Tyler): `K.specific` (algo-core.js). Every pick has a reason: step 1 = fans of theirs also like it (`OUT`, Deezer's related list, one way, any genre); steps 2 and 3 only when step 1 runs out, and only inside the genre they started from. No popular filler, no artists they have, no radio links (`radio` in algo-map.json). The phone's card says the reason (`_why`, `.ds-why`, doomscroll.js). Map only: the real Swipe still runs swipe-taste.js.
+> SHOW > Swipe path (12-29; `S.path`, `setShow`): only the 40, numbered in swipe order, in their real 3D places, further back = smaller and fainter (`nearness`; Eric turned down pushing them apart), the playing or hovered one tied in gold to the artists that brought it. Reasons = `because(pick)`, also the tooltip's: direct links from their artists, most played first; popular picks say so. Opening a genre leaves it.
+> SIDE: no 'Whose feed' / 'Your artists' headings; artists = a tall list, one a line, 8 in view, scrolls down and fades at the bottom (`paintArts`), narrowed to the open genre / sub-genre. LATER (Eric 12-29): try a few profiles that lean bright, his own leans one way.
+> ERIC'S TAKEOUT (12-29): eric-youtube.txt is now his Google Takeout watch history (Jan 2021 - Dec 2026, ads out, music picked out and re-uploads credited) joined with the 12-28 list; profile seed key = `sd-seed-youtube-v2`. The raw history is not kept in the repo.
+> BOTTOM ROW folds (`fold`, `dockTo`, #dockgrip; --dock = its height). Under names on the map only 'n of 40' (Eric 12-29: no other sub text).
+> ERIC'S YOUTUBE (12-28): his real listening. Read off youtube.com/feed/history (Music filter, Sep 2022 - Dec 2026: 12,646 plays), totalled in the page,
+> re-uploads credited by hand to the real artist -> personas/library/eric-youtube.txt (gitignored; no dates or video list kept) -> `tools/youtube_to_profile.py eric`
+> (finds each song's album on Deezer) -> build_algo_map.py. On the map = the **YouTube** source beside Spotify (`YT`, algo.js); in Swipe = `swipe-own.json`, read only for
+> Eric (swipe-taste.js). Both weigh plays with `SDAlgo.watched`. `SDAlgo.tilt` (electronic 1.4x, hip-hop .65x) stays on top: his plays alone dealt 16 of 40 hip-hop, 5 electronic, and he asked for the reverse. `FIXED` in algo_genres.py = genres set by hand.
+> The phone drags by its top middle (`#grip`, place kept in `sd-map-phone`, double-click = back); the map eases to the roomier side.
+> SHOW: Everything | Only yours (`S.only`, `history()`): just the albums in the lists that are on, no suggestions.
+> THOMAS = his whole Apple Music library: `python -I tools/apple_library_to_profile.py "<Tracks.json>" thomas` ->
+> personas/library/thomas.json (gitignored: a friend's data) -> `map.library` (totals per artist and album, no dates).
+> TYLER = a Spotify YourLibrary.json (35 liked songs, no plays): tools/spotify_library_to_profile.py, one list, "Liked songs"; a
+> library under 100 artists also brings the artists next to theirs. No persona in the app, so the phone's profile tab is Eric's.
+> Played / Lately / Favorites / Never played. Library artists get a place at 25+ plays; `find_lib` tells namesakes
+> apart by album titles, bridges stop islands being dropped, `radio()` stands in where Deezer has no related artists.
+>
+> **POPULAR TURNS INTO FOR YOU (2026-12-28)** — Eric: "popular to turn into for you … over time as u use it or import music".
+> One feed; each card is a popular pick or a for-you pick, the for-you share = `SDAlgo.lean(known)` (algo-core.js: 1 heart 6%, 5 = 27%,
+> 20 = 65%, never past 80%). swipe-taste.js = what's known (drafts, so imports too; + `sd-swipe-learned-v1`: 20s on an album = a little yes,
+> two flicks past an artist or a rating under 2.5 = keep them out). Picks = `taste()` from the nearest 8% of artists over `swipe-map.json`
+> (tools/build_swipe_map.py, made from algo-map.json WITHOUT anyone's listening; bump its `?v=` in swipe-taste.js after a rebuild).
+> doomscroll.js: `forYou` / `weaveIn` / `reweave` (a heart re-deals only the cards still ahead), `leaveCard`; named "For You" from 50%
+> (`popName`; the tab's id is still 'Popular'). algo.html deals the same rule (`K.feed`, `knownOf`), so "Swipe itself is unchanged" above is out of date.
+>
+> **YOUR SPOTIFY IN YOUR LISTS (2026-12-28)** — `sdSeedSpotify` (app.js) writes Eric's shelf into the drafts once per
+> browser: all Listened, the ten most played also favourites. An import's hearts (`favFrom: 'import'`: saved there, or
+> 25+ song plays, top 40, `heartMostPlayed` in import.js) sit in Favorites > **Imported**; a heart you press is Fav
+> albums. His YouTube goes in the same way (`sdSeedYouTube`: swipe-own.json's albums, 25+ plays = Imported favourite, max 40). `putDraft` carries `imported` / `favFrom` / `seed` through edits. List pages show everything (were cut at 8).
+> Your own lists no longer get made-up filler; the Reviews page still shows sample reviews.
+>
 > **STATUS BAR** — screens run behind the clock: `--sd-sat` = the top inset;
 > anything pinned to the top must clear it.
 

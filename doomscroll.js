@@ -183,6 +183,7 @@
     const memo = new Map();
     window.sdFresh = {
       reset(tag) { memo.delete(tag); },
+      ago(a) { const t = load()[ak(a)]; return t ? (Date.now() - t) / 36e5 : Infinity; },   // hours since it was on screen
       seen(a) {
         if (!a || !a.album) return;
         load()[ak(a)] = Date.now();
@@ -235,9 +236,10 @@
   function listFor(mode = DS.mode, genres = DS.genres, tag = 'ds') {
     if (mode === 'disco' && tag === 'ds' && DS.disco) return DS.disco.list.slice();   // release order, never shuffled
     if (mode === 'pick' && tag === 'ds' && DS.pick) return (DS.pick.list || []).slice();
+    if (mode === 'foryou' && tag === 'ds' && DS.given) return DS.given.slice();   // the map's list (sdDoomMap)
     const byReviews = (a, b) => window.sdFresh.score(b, tag) - window.sdFresh.score(a, tag);   // fresh order, not review count
     const picks = mode === 'genres' ? genres : mode === 'foryou' ? tasteGenres() : [];
-    if (!picks.length) return allAlbums().sort(byReviews);
+    if (!picks.length) return mode === 'foryou' ? forYou(allAlbums().sort(byReviews), tag) : allAlbums().sort(byReviews);
     const exact = exactMatches(picks).sort(byReviews);
     if (mode === 'foryou') {
       // Your genres first, taken in turn (one Jazz, one Shoegaze, …) so one
@@ -246,13 +248,59 @@
       const seen = new Set(), mixed = [];
       for (let r = 0; lanes.some(l => l.length > r); r++)
         lanes.forEach(l => { const a = l[r]; if (a && !seen.has(a)) { seen.add(a); mixed.push(a); } });
-      return mixed.concat(allAlbums().filter(a => !seen.has(a)).sort(byReviews));
+      return forYou(mixed.concat(allAlbums().filter(a => !seen.has(a)).sort(byReviews)), tag);
     }
     if (exact.length) return exact;
     // nothing exact (Deezer had nothing either): the wall's widened pool
     const pool = typeof wallPickedPool === 'function' ? new Set(wallPickedPool(picks)) : new Set();
     return allAlbums().filter(a => pool.has(a)).sort(byReviews);
   }
+
+  /* POPULAR TURNS INTO FOR YOU (12-28; swipe-taste.js says how). DS.fy = the albums picked
+     for you in this deal, DS.lean = the share of the feed they get. They are woven into the
+     popular list, again after Deezer's albums join it, and again (only what's still ahead)
+     when you heart, rate, import or stay on something. */
+  function freshPicks() {
+    DS.lean = window.SDTaste ? SDTaste.lean() : 0;
+    if (DS.lean && !SDTaste.ready()) SDTaste.load().then(ok => { if (ok) reweave(); });      // Swipe opened before the data came
+    if (!DS.lean || !SDTaste.ready()) { DS.fy = []; return; }
+    const was = new Set(window.ARCHIVE || []);
+    DS.fy = adoptGenre(DZ_ALL, SDTaste.picks(80));
+    DS.fy.forEach(a => { if (!was.has(a)) a._fy = true; });      // new to the shelf: for you, so not a popular pick later
+  }
+  function forYou(list, tag) {
+    if (tag !== 'ds' || window.SD_MAP) return list;
+    freshPicks();
+    return weaveIn([], list);
+  }
+  // head = cards already made (kept as they are); the rest is popular and for you, by DS.lean
+  function weaveIn(head, rest) {
+    const mine = new Set(DS.fy || []), had = new Set(head);
+    return SDAlgo.weave(rest.filter(a => !a._fy && !mine.has(a)), (DS.fy || []).filter(a => !had.has(a)), (DS.fy || []).length ? DS.lean : 0);
+  }
+  function reweave() {
+    if (!DS.root || DS.mode !== 'foryou' || onMap() || !DS.list.length) { paintModeBtns(); return; }
+    const first = !(DS.fy || []).length && DS.active === 0 && DS.shown <= 11;   // nobody has swiped yet: the cards waiting below can still change
+    freshPicks();
+    if (first && DS.fy.length) { [...DS.scroller.querySelectorAll('.ds-card')].forEach(c => { if (+c.dataset.i > 0) { [DS.obs, DS.nearObs, DS.prepObs].forEach(o => o && o.unobserve(c)); c.remove(); } }); DS.shown = 1; }
+    const rest = DS.list.splice(DS.shown);
+    DS.list.push(...weaveIn(DS.list, rest));
+    if (DS.shown === 1) appendBatch();
+    paintModeBtns();
+  }
+  if (window.SDTaste) SDTaste.onchange = () => { if (window.SD_MAP) return; if (SDTaste.lean() > 0 && !SDTaste.ready()) SDTaste.load().then(reweave); else reweave(); };
+  /* What a card on screen says about you: STAY_S seconds with the music playing = a little
+     yes; gone in under SKIP_S = a little no. Popular / For You feed only for the no. */
+  const STAY_S = 20, SKIP_S = 2;
+  function leaveCard(closing) {
+    const h = DS.onCard; DS.onCard = null;
+    if (!h || !window.SDTaste || window.SD_MAP) return;
+    const s = (performance.now() - h.at) / 1000;
+    if (s >= STAY_S && !document.hidden && DS.audio && !DS.audio.paused) SDTaste.stay(h.a);
+    else if (!closing && s < SKIP_S && DS.mode === 'foryou') SDTaste.skip(h.a);
+  }
+  if (window.SDTaste) SDTaste.now = () => ({ lean: DS.lean || 0, shown: DS.shown, at: DS.active, cards: DS.list.map(a => [a.artist, a.album, (DS.fy || []).includes(a)]) });   // for checking
+  const popName = () => (window.SD_MAP ? SD_MAP.lean() : window.SDTaste ? SDTaste.lean() : 0) >= .5 ? 'For You' : 'Popular';   // the feed's name once most of it is yours
 
   /* ── GENRES FROM DEEZER, CACHED (round 11) ──────────────────────────────
      A pick the shelf can't fill (fewer than GF_ENOUGH exact albums) is
@@ -382,7 +430,7 @@
   const genreLabel = () => DS.mode === 'disco' && DS.disco ? DS.disco.name : DS.mode === 'genres' && DS.genres.length
     ? DS.genres[0] + (DS.genres.length > 1 ? ' +' + (DS.genres.length - 1) : '')
     : DS.mode === 'pick' && DS.pick ? DS.pick.sub || DS.pick.w
-    : DS.mode === 'all' ? 'Everything' : 'Popular';   // csharp-beta 12-26: the website Discover's name for this feed (mode is still 'foryou')
+    : DS.mode === 'all' ? 'Everything' : popName();   // csharp-beta 12-26: the website Discover's name for this feed (mode is still 'foryou')
 
   /* ── Deezer album id ──────────────────────────────────────────────────────
      Uses app.js's sdDzAlbumId when the build has it; otherwise its own match:
@@ -427,6 +475,18 @@
       .then(list => { TRACKS.set(k, { at: Date.now(), list }); return list; });
     TRACKS.set(k, { at: Date.now(), list: null, p });
     return p;
+  }
+  /* On the map a silent answer is asked again (twice, a few seconds apart) before the
+     album is taken out: Deezer's rate limit answers with nothing, not with "no preview". */
+  function sureTracks(a, n) {
+    return tracksFor(a).then(l => {
+      if (l || (n || 0) >= 2) return l;
+      return new Promise(r => setTimeout(r, 2600)).then(() => {
+        const k = a.artist + '|' + a.album, h = TRACKS.get(k);
+        if (h && !h.p && !h.list) TRACKS.delete(k);
+        return sureTracks(a, (n || 0) + 1);
+      });
+    });
   }
   const cachedTracks = a => { const h = TRACKS.get(a.artist + '|' + a.album); return h && !h.p ? h.list : null; };
   window.sdGenreTopUp = picks => topUpGenres(picks);
@@ -753,6 +813,7 @@
           <div class="ds-title">
             <div class="ds-album"><span class="ds-link" onclick="event.stopPropagation(); sdDoomOpenAlbum(${i}, 'album')">${esc(a.album)}</span>${a.year ? `<span class="ds-year">${esc(a.year)}</span>` : ''}</div>
             <div class="ds-artist"><span class="ds-link" onclick="event.stopPropagation(); sdDoomOpenAlbum(${i}, 'artist')">${esc(a.artist)}</span></div>
+            ${window.SD_MAP && a._why ? `<div class="ds-why">${esc(a._why)}</div>` : ''}
           </div>
           <div class="ds-songs-hd"><span class="ds-songs-lbl">Songs</span><div class="ds-ssw">${songSortHtml()}</div>${svcsHtml(i)}</div>
           <ol class="ds-tracks"><li class="ds-tr-msg">Loading songs…</li></ol>
@@ -965,7 +1026,9 @@
     if (DS.obs) DS.obs.unobserve(c);
     const wasActive = j === DS.active;
     c.remove();
+    if (onMap()) SD_MAP.off(DS.given.indexOf(DS.list[j]));
     if (wasActive) {
+      DS.onCard = null;                                 // it had no preview: not you skipping it
       DS.active = -2;                                   // not -1: the next disc should still spin in
       const nextCard = [...DS.scroller.querySelectorAll('.ds-card')].find(x => +x.dataset.i > j);
       if (nextCard) setActive(+nextCard.dataset.i);
@@ -1002,7 +1065,7 @@
        for now, and a card whose album turns out to have no preview at all is
        taken out before you reach it (prune). Deezer calls are paced by dz(). */
     const tok = DS.buildTok;
-    DS.list.slice(from, to).forEach((a, k) => tracksFor(a).then(l => { if (tok === DS.buildTok && !hasPreview(l)) prune(from + k); }));
+    DS.list.slice(from, to).forEach((a, k) => sureTracks(a).then(l => { if (tok === DS.buildTok && DS.list[from + k] === a && !hasPreview(l)) prune(from + k); }));
     DS.list.slice(from, to).forEach(a => { const im = new Image(); im.src = a.image; });   // covers warm before they spin in
   }
 
@@ -1257,7 +1320,7 @@
     const gen = ++DS.gen;
     const el = audio();
     el.pause();
-    tracksFor(a).then(list => {
+    sureTracks(a).then(list => {
       if (gen !== DS.gen || !DS.root) return;
       if (!hasPreview(list)) { prune(i); return; }   // nothing to play: the next album takes its place
       if (songId) { const k = list.findIndex(t => t.id === songId && t.preview); if (k >= 0) n = k; }   // a searched song (12-01)
@@ -1277,6 +1340,7 @@
 
   function setActive(i) {
     if (i === DS.active) return;
+    leaveCard(); DS.onCard = DS.list[i] ? { a: DS.list[i], at: performance.now() } : null;
     if (window.SDRain) { SDRain.hold(false); SDRain.album(DS.list[i]); }
     const fromPromo = !!(DS.root && DS.root.classList.contains('ds-on-promo'));
     if (fromPromo) { DS.root.classList.remove('ds-on-promo'); if (window.SDPromo) SDPromo.blur(); }
@@ -1291,7 +1355,7 @@
     const first = DS.active === -1;                // a fresh deal (-2 = a pruned card handing over)
     DS.active = i;
     cullBgs(DS.scroller, '.ds-bg', i);
-    window.sdFresh.seen(DS.list[i]);
+    if (window.SD_MAP) SD_MAP.on(onMap() ? DS.given.indexOf(DS.list[i]) : -1); else window.sdFresh.seen(DS.list[i]);
     swapFixCd(DS.list[i], first);
     placeFixCd();
     promoVeil();
@@ -1523,6 +1587,7 @@
       if (e.target.classList && e.target.classList.contains('ds-tracks')) fadeTracks(e.target);
     }, true);
     if (window.SD_HELLO) { window.SD_HELLO = false; if (!resume) hello(root); }
+    if (window.SD_MAP) { mapGiven(); root.addEventListener('pointerdown', wakeVolume, true); }   // the frame's first tap wakes the sound
     if (window.SDRain) SDRain.mount(root);          // does nothing unless Rain is on
     deal(resume);
     cancelAnimationFrame(DS.raf);
@@ -1585,7 +1650,9 @@
 
   function build(resume) {
     if (DS.obs) DS.obs.disconnect();
-    DS.list = listFor();
+    // Back from an album: the very feed you left (picks for you are drawn afresh on every deal)
+    const kept = resume && !DS.lead && DS.mode === 'foryou' && !onMap() ? resume.list : null;
+    DS.list = kept || listFor();
     if (DS.lead) {                                  // sdDoomOpenWith: this album first (a DM card's CD)
       const L = DS.lead; DS.lead = null;
       DS.list = [L].concat(DS.list.filter(a => a !== L && !(a.artist === L.artist && a.album === L.album)));
@@ -1633,6 +1700,7 @@
   }
 
   window.sdDoomClose = function () {
+    leaveCard(true);
     DS.gen++;
     cancelAnimationFrame(DS.raf);
     if (DS.audio) { DS.audio.pause(); DS.audio.removeAttribute('src'); }
@@ -1872,7 +1940,7 @@
     PK.tab = picked().tab || 'Popular'; PK.w = picked().w; PK.find = PK.mk = false;
     p.innerHTML = `
       <div class="pk-in">
-        <div class="tf-tabs">${SDPicks.tabs.map(t => `<button type="button" class="tf-tab" data-tab="${t}">${t}</button>`).join('')}</div>
+        <div class="tf-tabs">${SDPicks.tabs.map(t => `<button type="button" class="tf-tab" data-tab="${t}">${t === 'Popular' ? popName() : t}</button>`).join('')}</div>
         <label class="pk-search" hidden><input type="search" placeholder="Artist, album or song" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
         <div class="pk-res ds-sres" hidden></div>
         <div class="pk-list"><div class="tf-fold" data-f="words"><div><div class="tf-words"></div></div></div><div class="tf-fold" data-f="subs"><div><div class="tf-subs"></div></div></div></div>
@@ -2135,7 +2203,7 @@
     // Mixed into the part of the feed not built yet: shelf, Deezer, shelf, Deezer…
     const tail = DS.list.splice(DS.shown), mixed = [];
     while (tail.length || add.length) { if (tail.length) mixed.push(tail.shift()); if (add.length) mixed.push(add.shift()); }
-    DS.list.push(...mixed);
+    DS.list.push(...(DS.mode === 'foryou' ? weaveIn(DS.list, mixed) : mixed));
     if (DS.active >= DS.shown - 3) appendBatch();
   }
   function pullDeezer(picks, tok) {
@@ -2144,7 +2212,7 @@
       .catch(() => {});
   }
   async function discover() {
-    if (DS.discovering || !DS.root || typeof dz !== 'function' || DS.mode === 'disco' || DS.mode === 'pick') return;   // a discography or a pick ends where it ends
+    if (DS.discovering || !DS.root || typeof dz !== 'function' || DS.mode === 'disco' || DS.mode === 'pick' || onMap()) return;   // a discography or a pick ends where it ends
     DS.discovering = true;
     const tok = DS.buildTok;
     try {
@@ -2174,10 +2242,32 @@
     } finally { DS.discovering = false; }
   }
 
+  /* ON THE MAP (algo.html, 12-28): the same page in a frame, its Popular feed being the
+     list the map dealt (SD_MAP.rows), in that order and nothing added, so card 5 here is
+     cover 5 there. on / off tell the map which one plays and which had no preview. */
+  const onMap = () => !!(window.SD_MAP && DS.given && DS.mode === 'foryou');
+  function mapGiven() {
+    DS.given = SD_MAP.rows().map(m => { const r = adoptGenre(DZ_ALL, [m])[0]; if (r && r._gfill && m.g) r.genre = m.g; if (r) r._why = m.why || ''; return r; }).filter(Boolean);
+  }
+  if (window.SD_MAP) window.sdDoomMap = {
+    refresh() { mapGiven(); paintModeBtns(); if (DS.root && DS.mode === 'foryou') { if (DS.audio) DS.audio.pause(); deal(); } },
+    go(i, tries) {
+      if (!DS.root) { if (!tries) goWall(); if ((tries || 0) < 40) setTimeout(() => window.sdDoomMap.go(i, (tries || 0) + 1), 60); return; }
+      if (DS.mode !== 'foryou') { DS.mode = 'foryou'; deal(); }
+      const j = DS.list.indexOf(DS.given[i]); if (j < 0) return;
+      if (j >= DS.shown) appendBatch(j + 2 - DS.shown);
+      wakeVolume();
+      if (j === DS.active) { if (DS.audio && DS.audio.paused) window.sdDoomToggle(j); return; }
+      const c = cardAt(j); if (!c) return;
+      prepAround(j); DS.scroller.scrollTop = c.offsetTop;
+    },
+  };
+
   function deal(resume) {
     paintModeBtns();
     if (DS.mode === 'disco') { build(resume); return; }
     if (DS.mode === 'pick') { dealPicked(resume); return; }
+    if (onMap()) { build(resume); return; }
     const picks = activePicks();
     if (!picks.length || exactMatches(picks).length >= GF_ENOUGH) {
       build(resume);
@@ -2204,7 +2294,7 @@
       if (!resume || !p.list) p.list = MINE[p.w]();
       SDPicks.adopt(p.list, '');
       build(resume);
-      if (!p.list.length) DS.scroller.innerHTML = `<div class="ds-empty is-none">${NONE[p.w]}<button onclick="event.stopPropagation(); sdDoomForYou()">Back to Popular</button></div>`;
+      if (!p.list.length) DS.scroller.innerHTML = `<div class="ds-empty is-none">${NONE[p.w]}<button onclick="event.stopPropagation(); sdDoomForYou()">Back to ${popName()}</button></div>`;
       return;
     }
     if (p.list) { if (!resume) mix(p.list); build(resume); return; }
@@ -2215,7 +2305,7 @@
       if (l.length) { SDPicks.adopt(l, p.tab === 'Genre' ? p.sub || p.w : ''); p.list = mix(l.slice()); }
       if (tok !== DS.gfTok || !DS.root || DS.pick !== p || DS.mode !== 'pick') return;
       if (p.list) { build(resume); return; }
-      DS.scroller.innerHTML = `<div class="ds-empty">Couldn’t load ${esc(genreLabel())}.<button onclick="event.stopPropagation(); sdDoomForYou()">Back to Popular</button></div>`;
+      DS.scroller.innerHTML = `<div class="ds-empty">Couldn’t load ${esc(genreLabel())}.<button onclick="event.stopPropagation(); sdDoomForYou()">Back to ${popName()}</button></div>`;
     });
   }
   window.sdDoomForYou = function () {
@@ -2333,7 +2423,7 @@
     const el = DS.audio;
     DS.resume = {
       key: a.artist + '|' + a.album, n: DS.track, t: el && !isNaN(el.currentTime) ? el.currentTime : 0,
-      genres: DS.genres.slice(), mode: DS.mode,
+      genres: DS.genres.slice(), mode: DS.mode, list: DS.mode === 'foryou' ? DS.list : null,
       depth: typeof backStack !== 'undefined' ? backStack.length : 0,
     };
     hookCoverHome();

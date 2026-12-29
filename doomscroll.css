@@ -237,6 +237,9 @@
 .ds-year { font-weight: 400; opacity: .55; font-size: 13px; margin-left: 7px; }
 .ds-artist { font-size: 15px; opacity: .8; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* why it was dealt (the map's Hyper specific picks, 12-29) */
+.ds-why { font-size: 12.5px; line-height: 1.35; opacity: .72; margin: 6px 0 -14px; }
+
 /* songs: the sort toggle, then the list — flush left */
 .ds-songs-hd, .ds-tracks { position: relative; top: 25px; }   /* 25px lower, layout untouched (rounds 5-6) */
 .ds-songs-hd, .ds-tracks { margin-right: 54px; }   /* the song list keeps clear of the rail */

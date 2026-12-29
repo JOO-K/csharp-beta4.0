@@ -15,3 +15,8 @@ flow/
 flow.html
 flow-capture/
 snap.js
+
+# algo.html map builder caches
+tools/.algo_cache.json
+tools/.algo_covers/
+personas/library/

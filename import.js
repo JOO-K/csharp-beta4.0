@@ -86,15 +86,15 @@
           if (!ar || !al || (p.ms_played || 0) < 30000) return;
           const k = ar + '\u0001' + al; plays.set(k, (plays.get(k) || 0) + 1);
         });
-        [...plays].sort((x, y) => y[1] - x[1]).forEach(([k]) => { const [artist, album] = k.split('\u0001'); out.albums.push({ artist, album, listened: true }); });
+        [...plays].sort((x, y) => y[1] - x[1]).forEach(([k, n]) => { const [artist, album] = k.split('\u0001'); out.albums.push({ artist, album, listened: true, plays: n }); });
         return out;
       }
       // Spotify basic streaming history (no album names: songs → their album on Deezer)
       if ('artistName' in first && 'trackName' in first) {
         out.source = 'Spotify streaming history';
-        const plays = new Map();
-        arr.forEach(p => { if (!p || (p.msPlayed || 0) < 30000) return; const k = p.artistName + '\u0001' + p.trackName; plays.set(k, (plays.get(k) || 0) + (p.msPlayed || 0)); });
-        [...plays].sort((x, y) => y[1] - x[1]).forEach(([k]) => { const [artist, track] = k.split('\u0001'); out.tracks.push({ artist, track }); });
+        const plays = new Map(), times = new Map();
+        arr.forEach(p => { if (!p || (p.msPlayed || 0) < 30000) return; const k = p.artistName + '\u0001' + p.trackName; plays.set(k, (plays.get(k) || 0) + (p.msPlayed || 0)); times.set(k, (times.get(k) || 0) + 1); });
+        [...plays].sort((x, y) => y[1] - x[1]).forEach(([k]) => { const [artist, track] = k.split('\u0001'); out.tracks.push({ artist, track, plays: times.get(k) }); });
         return out;
       }
       // Apple Music Library Tracks (JSON objects with Album / Artist)
@@ -103,10 +103,10 @@
       const kAlb = pick(/^(album|albumname|albumtitle)$/), kArt = pick(/^(albumartist|artist|artistname)$/);
       if (kAlb && kArt) {
         out.source = 'Apple Music library';
-        const kLike = pick(/like|loved|rating/);
+        const kLike = pick(/like|loved|rating/), kPlays = pick(/^(trackplaycount|playcount|plays)$/);
         arr.forEach(t => {
           const artist = t[pick(/^albumartist$/) || kArt] || t[kArt], album = t[kAlb];
-          if (artist && album) out.albums.push({ artist, album, listened: true, fav: kLike ? /like|love|^1$|^true$/i.test(String(t[kLike])) : false });
+          if (artist && album) out.albums.push({ artist, album, listened: true, plays: kPlays ? parseInt(t[kPlays], 10) || 0 : 0, fav: kLike ? /like|love|^1$|^true$/i.test(String(t[kLike])) : false });
         });
         return out;
       }
@@ -123,7 +123,7 @@
       out.source = 'Last.fm';
       const plays = new Map();
       rows.forEach(r => { const ar = (r[0] || '').trim(), al = (r[1] || '').trim(); if (ar && al) { const k = ar + '\u0001' + al; plays.set(k, (plays.get(k) || 0) + 1); } });
-      [...plays].filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).forEach(([k]) => { const [artist, album] = k.split('\u0001'); out.albums.push({ artist, album, listened: true }); });
+      [...plays].filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).forEach(([k, n]) => { const [artist, album] = k.split('\u0001'); out.albums.push({ artist, album, listened: true, plays: n }); });
       return out;
     }
     const H = rows[0].map(hk), col = (...names) => names.map(n => H.indexOf(n)).find(i => i >= 0);
@@ -179,10 +179,20 @@
       o.hits++;
       if (!o.rating && a.rating) o.rating = a.rating;
       if (!o.text && a.text) o.text = a.text;
+      o.plays = (o.plays || 0) + (a.plays || 0);
       o.fav = o.fav || a.fav; o.listened = o.listened || a.listened;
     });
     // reviews first, then ratings, then the most played / saved
-    return [...M.values()].sort((x, y) => (!!y.text - !!x.text) || (!!y.rating - !!x.rating) || (y.hits - x.hits));
+    return [...M.values()].sort((x, y) => (!!y.text - !!x.text) || (!!y.rating - !!x.rating) || ((y.plays || 0) - (x.plays || 0)) || (y.hits - x.hits));
+  }
+  /* PLAYED A LOT = A FAVOURITE (Eric 12-28: "anything u listen to a loooot,
+     obviously u like it, it gets added to favorites"). FAV_PLAYS song plays of
+     one album (about two times through), the FAV_TOP most played at most. Only
+     files that count plays can say so. */
+  const FAV_PLAYS = 25, FAV_TOP = 40;
+  function heartMostPlayed(albums) {
+    albums.filter(a => (a.plays || 0) >= FAV_PLAYS).sort((x, y) => y.plays - x.plays).slice(0, FAV_TOP).forEach(a => { a.fav = true; });
+    return albums;
   }
   async function trackToAlbum(t) {
     if (typeof dz !== 'function') return null;
@@ -198,7 +208,8 @@
     if (a.rating && !d.rating) { d.rating = a.rating; changed = true; }
     if (a.text && !(d.text || '').trim()) { d.text = a.text; changed = true; }
     if (a.listened && !d.listened) { d.listened = true; changed = true; }
-    if (a.fav && !d.fav) { d.fav = true; changed = true; }
+    if (d.fav && !d.favFrom) d.favFrom = d.imported ? 'import' : 'me';     // yours stays yours
+    if (a.fav && !d.fav) { d.fav = true; d.favFrom = 'import'; changed = true; }
     if (!changed) return null;
     d.image = d.image || rec.image;
     d.snap = (typeof libSnapFor === 'function' && libSnapFor({ title: rec.album, subtitle: rec.artist })) || d.snap ||
@@ -236,9 +247,9 @@
       for (const t of tracks) {
         ui.progress(++n, tracks.length, 'Finding the albums your songs are on');
         const a = await trackToAlbum(t).catch(() => null);
-        if (a) got.albums.push(Object.assign(a, { listened: true }));
+        if (a) got.albums.push(Object.assign(a, { listened: true, plays: t.plays || 0 }));
       }
-      const albums = merge(got.albums).slice(0, MAX_ALBUMS);
+      const albums = heartMostPlayed(merge(got.albums).slice(0, MAX_ALBUMS));
       n = 0;
       const recs = [];
       await Promise.all(albums.map(a => svcFindOnDeezer(a.artist, a.album).catch(() => null).then(rec => {
@@ -247,14 +258,19 @@
         rec._rec = false; recs.push([rec, a]);
       })));
       if (recs.length && typeof dzAdopt === 'function') dzAdopt(recs.map(x => x[0]));
+      // Deezer answers in any order: put them back in order, so the most played tops the list
+      const nth = new Map(albums.map((a, i) => [a, i])), t0 = Date.now(); recs.sort((x, y) => nth.get(x[1]) - nth.get(y[1]));
+      const wrote = [];
       const added = { albums: [], artists: [] };   // what this import changed, for the "Just imported" page
       recs.forEach(([rec, a]) => {
         const k = writeAlbum(rec, a); if (!k) return;
+        wrote.push(logKey({ title: rec.album, subtitle: rec.artist }));
         counts[k]++;
         const d = logDrafts()[logKey({ title: rec.album, subtitle: rec.artist })] || {};
         added.albums.push({ album: rec.album, artist: rec.artist, image: rec.image, year: rec.year || 0, deezerId: rec.deezerId || 0,
           rating: d.rating || 0, text: d.text || '', fav: !!d.fav, kind: k });
       });
+      try { const all = logDrafts(); wrote.forEach((k, i) => { if (all[k]) all[k].updated = t0 - i; }); localStorage.setItem('spindeck-logs', JSON.stringify(all)); } catch (e) {}
       // followed artists → the heart on their artist page
       got.artists.slice(0, MAX_ARTISTS).forEach(name => {
         try {

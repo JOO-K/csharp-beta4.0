@@ -2104,7 +2104,7 @@ function profPinsHtml(P) {
      same profile shows the same queue twice.
    The tabs swap panels in the DOM (`profPicksTab`, app.js) — no re-render, all
    three lists are in the markup. */
-const PROF_PICK_ROWS = 8;
+const PROF_PICK_ROWS = 500;   // the whole list: it has its own page (was 8, which hid most of an import)
 const PROF_PICK_LATER = 5;
 function profPicksLists(P) {
   const A = window.ARCHIVE || [];
@@ -2113,6 +2113,9 @@ function profPicksLists(P) {
   const raw = (typeof dzSeed === 'function') ? dzSeed : ((...a) => a.join('').length);
   const h = (...a) => profMix(raw(...a));
   const own = !window.PROFILE_GUEST;
+  // yours for real (12-28): only what you logged, no made-up reviews or queue to fill it out; the other demo people keep theirs
+  const real = own && ['eric', 'me'].includes(window.ACTIVE_PERSONA);
+  const has = (d, k) => d[k] || (k === 'listened' && (d.rating > 0 || (d.text || '').trim()));   // a review implies a listen
 
   const songs = (P.favSongs || []).slice(0, 5).map(s => {
     const a = findAlb(s.album);
@@ -2125,14 +2128,15 @@ function profPicksLists(P) {
     if (!own || typeof logDrafts !== 'function') return [];
     const all = logDrafts();
     return Object.keys(all)
-      .filter(key => key.indexOf('album::') === 0 && all[key][k])
+      .filter(key => key.indexOf('album::') === 0 && has(all[key], k) && (!all[key].seed || all[key].seed === window.ACTIVE_PERSONA))
       .sort((x, y) => (all[y].updated || 0) - (all[x].updated || 0))
       .map(key => {
         const [, title, artist] = key.split('::');
         const a = findAlb(title);
         const snap = all[key].snap || {};
         const year = (a && a.year) || snap.year || 0;
-        return { kind: 'album', title, artist, album: title,
+        return { kind: 'album', title, artist, album: title, mine: true,
+                 imp: !!all[key].fav && (all[key].favFrom ? all[key].favFrom === 'import' : !!all[key].imported),
                  sub: artist + (year ? ` · ${year}` : ''),
                  image: (a && a.image) || all[key].image || snap.image || '',
                  rating: all[key].rating || 0 };
@@ -2145,14 +2149,15 @@ function profPicksLists(P) {
 
   const listened = [], seenL = {};
   mine('listened').forEach(r => push(listened, seenL, r));
-  profReviewLog(P).forEach(e => push(listened, seenL, {
+  if (!real) profReviewLog(P).forEach(e => push(listened, seenL, {
     kind: 'album', title: e.album.album, artist: e.album.artist, album: e.album.album,
     sub: e.album.artist + (e.album.year ? ` · ${e.album.year}` : ''),
     image: e.album.image, rating: e.rating }));
 
   const later = [], seenT = {};
   mine('later').forEach(r => push(later, seenT, r));
-  for (let i = 0; i < A.length * 2 && later.length < PROF_PICK_LATER && A.length; i++) {
+  // your own queue is only what you put in it (12-28); the seeded handful is for other people's
+  for (let i = 0; !real && i < A.length * 2 && later.length < PROF_PICK_LATER && A.length; i++) {
     const a = A[h(seed, 'lt', i) % A.length];
     if (seenL[a.album]) continue;               // not something they already listened to
     push(later, seenT, { kind: 'album', title: a.album, artist: a.artist, album: a.album,
@@ -2160,26 +2165,30 @@ function profPicksLists(P) {
   }
   /* Favourite albums (2026-10-13 — they were the wheel): the ones you hearted
      on an album, newest first, then the profile's five favourites. */
-  const albums = [], seenA = {};
-  mine('fav').forEach(r => push(albums, seenA, r));
+  /* IMPORTED (12-28): hearts an import gave (saved there, or played a lot) keep
+     their own tab, so they never bury the ones you pressed yourself. */
+  const albums = [], imported = [], seenA = {}, favs = mine('fav');
+  favs.filter(r => !r.imp).forEach(r => push(albums, seenA, r));
   (P.favs || []).forEach(name => {
     const a = findAlb(name);
     if (a) push(albums, seenA, { kind: 'album', title: a.album, artist: a.artist, album: a.album,
                                  sub: a.artist + (a.year ? ` · ${a.year}` : ''), image: a.image });
   });
-  return { songs, albums: albums.slice(0, PROF_PICK_ROWS),
+  favs.filter(r => r.imp).forEach(r => push(imported, seenA, r));
+  return { songs, albums: albums.slice(0, PROF_PICK_ROWS), imported: imported.slice(0, PROF_PICK_ROWS),
            listened: listened.slice(0, PROF_PICK_ROWS), later: later.slice(0, PROF_PICK_ROWS) };
 }
 
 const PROF_PICK_TABS = [
   ['songs',    'Fav songs',       'No favourite songs yet.'],
   ['albums',   'Fav albums',      'No favourite albums yet — tap the heart on an album.'],
+  ['imported', 'Imported',        'Nothing imported yet.'],
   ['listened', 'Listened',        'Nothing logged as listened yet.'],
   ['later',    'Listen later',    'Nothing queued yet — tap the clock on an album.'],
 ];
 function profPicksHtml(P, keys) {
   const L = profPicksLists(P);
-  const TABS = keys ? PROF_PICK_TABS.filter(t => keys.includes(t[0])) : PROF_PICK_TABS;
+  const TABS = (keys ? PROF_PICK_TABS.filter(t => keys.includes(t[0])) : PROF_PICK_TABS).filter(t => t[0] !== 'imported' || L.imported.length);
   const at = s => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const playIco = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
@@ -2190,20 +2199,20 @@ function profPicksHtml(P, keys) {
   const tail = (r, k) => {
     if (k === 'songs')    return `<span class="prof-song-play">${playIco}</span>`;
     if (k === 'later')    return `<span class="prof-song-play prof-song-play--dot">${ico.clock || ''}</span>`;
-    if (k === 'albums')   return `<span class="prof-song-play prof-song-play--dot">${ico.heart || ''}</span>`;
+    if (k === 'albums' || k === 'imported') return `<span class="prof-song-play prof-song-play--dot">${ico.heart || ''}</span>`;
     return r.rating ? `<span class="prof-song-score">${r.rating}</span>`
                     : `<span class="prof-song-play prof-song-play--dot">${ico.ear || ''}</span>`;
   };
   const row = (r, k) => `
                 <button class="prof-song" data-alb="${at(r.album)}" data-artist="${at(r.artist)}" onclick="profPickOpen(this)">
-                  <span class="prof-song-art" style="background-image:url('${r.image}')"></span>
+                  <span class="prof-song-art" style="background-image:url('${String(r.image || '').replace('/1000x1000-', '/250x250-')}')"></span>
                   <span class="prof-song-meta">
                     <span class="prof-song-title">${at(r.title)}</span>
                     <span class="prof-song-sub">${at(r.sub)}</span>
                   </span>
                   ${tail(r, k)}
                 </button>`;
-  const first = TABS[0][0];
+  const first = (TABS.find(t => L[t[0]].length) || TABS[0])[0];   // open on a tab with something in it
   return `
             <div class="prof-sec prof-picks">${TABS.length > 1 ? `
               <div class="wall2-bar v3-feed-tabs prof-picks-seg" role="tablist">${TABS.map(([k, label]) => `
@@ -2223,7 +2232,7 @@ function profPicksHtml(P, keys) {
    behind home-style tabs, the other two are one list each (profPicksHtml with
    the keys it should show). */
 const PROF_LIST_BOXES = [
-  ['fav',      'Favorites',    'heart', ['songs', 'albums']],
+  ['fav',      'Favorites',    'heart', ['songs', 'albums', 'imported']],
   ['listened', 'Listened',     'ear',   ['listened']],
   ['later',    'Listen later', 'clock', ['later']],
 ];
@@ -2237,7 +2246,7 @@ function profQuickHtml(P) {
   const ico = (typeof SD_ICONS !== 'undefined') ? SD_ICONS : {};
   const nRev = profReviewLog(P).length;
   const cnt = keys => keys.reduce((t, x) => t + (L[x] || []).length, 0);
-  const icons = [['fav', 'Favorites', 'heart', ['songs', 'albums']], ['later', 'Listen later', 'clock', ['later']], ['listened', 'Listened', 'ear', ['listened']]];
+  const icons = [['fav', 'Favorites', 'heart', ['songs', 'albums', 'imported']], ['later', 'Listen later', 'clock', ['later']], ['listened', 'Listened', 'ear', ['listened']]];
   return `
             <div class="prof-quick">
               <button class="prof-quick-rev" type="button" data-k="reviews" onclick="profListOpen(this)">
