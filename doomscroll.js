@@ -1937,7 +1937,7 @@
   }
   function openPick() {
     const p = pickEl(); if (!p || !window.SDPicks) return;
-    PK.tab = picked().tab || 'Popular'; PK.w = picked().w; PK.find = PK.mk = false;
+    PK.tab = SDPicks.tabs.includes(picked().tab) ? picked().tab : 'Popular'; PK.w = picked().w; PK.find = PK.mk = false;
     p.innerHTML = `
       <div class="pk-in">
         <div class="tf-tabs">${SDPicks.tabs.map(t => `<button type="button" class="tf-tab" data-tab="${t}">${t === 'Popular' ? popName() : t}</button>`).join('')}</div>
@@ -2260,6 +2260,14 @@
   }
   if (window.SD_MAP) window.sdDoomMap = {
     refresh() { mapGiven(); paintModeBtns(); if (DS.root && onMap()) { if (DS.audio) DS.audio.pause(); deal(); } },
+    // an album pressed on the map: it plays, the nearest to it follow, and the feed is called Algo
+    algo() {
+      if (!DS.root) { DS.pick = null; DS.mode = 'foryou'; goWall(); return; }
+      closePick(true);
+      DS.pick = { tab: 'Algo', w: 'Algo', sub: '', list: null, map: true }; DS.mode = 'pick';
+      if (DS.audio) DS.audio.pause();
+      mapGiven(); wakeVolume(); deal();
+    },
     // chosen on the map's left side (12-29): the same as choosing it in the picker here
     pick(p) {
       if (!DS.root) { DS.pick = null; DS.mode = 'foryou'; SD_MAP.pick(p); goWall(); return; }      // on another page: Swipe opens on it
@@ -2306,12 +2314,12 @@
   function dealPicked(resume) {
     const p = DS.pick, tok = ++DS.gfTok;
     if (p.map) {
-      const go = () => { const real = p.real || [], g = DS.given.slice(), out = []; let i = 0; g.forEach(a => { if (real[i]) out.push(real[i++]); out.push(a); }); p.list = out; build(resume); };
+      const go = () => { const real = p.real || [], g = DS.given.slice(), out = []; let i = 0; g.forEach(a => { if (real[i]) out.push(real[i++]); out.push(a); }); while (i < real.length) out.push(real[i++]); p.list = out; build(resume); };
       if (!SD_MAP.real() || p.real) { go(); return; }
       // too few on the map: every other card is from Deezer's own list for it
       const late = new Promise(r => setTimeout(r, 6000, []));
       Promise.race([SDPicks.albums(p.tab, p.w, p.sub).catch(() => []), late]).then(l => {
-        const here = new Set(DS.given.map(a => a.artist + '|' + a.album)); p.real = l.map(a => [Math.random(), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]).filter(a => !here.has(a.artist + '|' + a.album)).slice(0, 40);
+        const here = new Set(DS.given.map(a => a.artist + '|' + a.album)); p.real = l.map(a => [Math.random(), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]).filter(a => !here.has(a.artist + '|' + a.album) && !(SD_MAP.off && SD_MAP.off(a.deezerId))).slice(0, 40);
         if (p.real.length) SDPicks.adopt(p.real, p.tab === 'Genre' ? p.sub || p.w : '');
         if (tok === DS.gfTok && DS.root && DS.pick === p && DS.mode === 'pick') { SD_MAP.real(p.real.length); go(); }
       });
