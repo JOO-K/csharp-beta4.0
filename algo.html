@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="algo.css?v=31">
+<link rel="stylesheet" href="algo.css?v=32">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
 <body>
@@ -28,6 +28,7 @@
   <div id="how" hidden aria-live="polite"></div>
 </div>
 
+<main id="bars" hidden aria-label="The same map as bars"></main>
 <div id="key"><p id="key-blob" hidden>Joined or gold line: shared fans</p></div>
 
 <aside id="side">
@@ -43,6 +44,11 @@
     <div class="words" id="who"></div>
   </section>
 
+  <section>
+    <h2>View</h2>
+    <div class="words" id="view"><button type="button" data-b="0" class="on" aria-pressed="true">Cloud</button><button type="button" data-b="1" aria-pressed="false">Bars</button></div>
+  </section>
+
   <section id="from-sec">
     <h2>Based on</h2>
     <div class="words" id="from"></div>
@@ -54,22 +60,22 @@
     <div class="words" id="picksby"><button type="button" data-p="0">Standard</button><button type="button" data-p="1">Hyper specific</button></div>
   </section>
 
-  <section>
+  <section class="cloud-only">
     <h2>Show</h2>
     <div class="words" id="show"><button type="button" data-o="0" class="on">Everything</button><button type="button" data-o="1">Only yours</button><button type="button" data-o="2">Swipe path</button></div>
   </section>
 
-  <section>
+  <section class="cloud-only">
     <h2>Grouped by</h2>
     <div class="words" id="group"><button type="button" data-g="1" class="on">Genre</button><button type="button" data-g="0">Listeners</button></div>
   </section>
 
-  <section>
+  <section class="cloud-only">
     <h2>Bubbles</h2>
     <div class="words" id="mixed"><button type="button" data-m="1" class="on">Mixed</button><button type="button" data-m="0">Apart</button></div>
   </section>
 
-  <section>
+  <section class="cloud-only">
     <h2>Colour</h2>
     <div class="words" id="colour"><button type="button" data-c="0" class="on">Covers</button><button type="button" data-c="1">Popularity</button></div>
     <div class="ramp" id="ramp" hidden><i></i><span>Fewer fans</span><span>More</span></div>
@@ -100,6 +106,6 @@
 <div id="tip" hidden></div>
 <script src="genrelists.js?v=1"></script>
 <script src="algo-core.js?v=10"></script>
-<script type="module" src="algo.js?v=41"></script>
+<script type="module" src="algo.js?v=43"></script>
 </body>
 </html>

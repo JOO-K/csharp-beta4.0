@@ -469,7 +469,7 @@ const SHARE_URL = 'https://joo-k.github.io/CSHARP-eric/';
 const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5 13.5v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>';
 const SHARE_APPS = {
   ig:   { label: 'Instagram', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/></svg>' },
-  x:    { label: 'X',         svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4.5 4.5 19.5 19.5"/><path d="M19.5 4.5 4.5 19.5"/></svg>' },
+  x:    { label: 'X',         svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>' },
   sms:  { label: 'Messages',  svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.6a8 8 0 0 1-8.6 8 9 9 0 0 1-3.2-.6L3.5 20.5l1.7-4.4a7.9 7.9 0 0 1-1.7-4.5 8 8 0 0 1 8.6-8 8 8 0 0 1 8.4 8Z"/></svg>' },
   link: { label: 'Copy link', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></svg>' },
   tumblr: { label: 'Tumblr', svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.563 24c-5.093 0-7.031-3.756-7.031-6.411V9.747H5.116V6.648c3.63-1.313 4.512-4.596 4.71-6.469C9.84.051 9.941 0 9.999 0h3.517v6.114h4.801v3.633h-4.82v7.47c.016 1.001.375 2.371 2.207 2.371h.09c.631-.02 1.486-.205 1.936-.419l1.156 3.425c-.436.636-2.4 1.374-4.156 1.404h-.178l.011.002z"/></svg>' },
@@ -509,7 +509,7 @@ function shareJob(kind, arg, btn) {
     if (!album) return null;
     const d = (window.albumDraft && albumDraft(album)) || {};
     const job = shareJobReview(album, { rating: d.rating || 0, text: d.text || '', songs: d.songs || [] });
-    job.build = () => scAlbumSpec(album).then(buildStoryCard);
+    job.build = () => buildStoryCard(scAlbumSpec(album));
     job.title = 'Share album';
     return job;
   }
@@ -521,9 +521,6 @@ function shareJob(kind, arg, btn) {
     const P = window.PROFILE || {};
     const handle = R.handle || (R.mine ? (P.handle || 'you') : shareSlug(R.name).replace(/-/g, '_'));
     const job = shareJobReview(R.album, { rating: R.rating || 0, text: R.text || '', songs: [], by: R.mine ? '' : handle });
-    job.build = () => scReviewSpec(R.album, R.mine ? { rating: R.rating || 0, text: R.text || '' }
-      : { rating: R.rating || 0, text: R.text || '', by: handle, face: R.face || R.pic || '' }).then(buildStoryCard);   // the story card (12-01)
-    job.bg = R.album.image;
     if (!R.mine) job.title = 'Share ' + R.name + "'s review";
     return job;
   }
@@ -580,7 +577,7 @@ function shareJobReview(album, review) {
   return {
     dm,
     title: 'Share your review', sub: album.album + ' · ' + album.artist,
-    build: () => scReviewSpec(album, review).then(buildStoryCard), bg: album.image,   // the story card (12-01)
+    build: () => buildStoryCard(scReviewSpec(album, review)), bg: album.image,   // the story card (12-01)
     text: quote + (r ? r + ' for ' : 'On ') + album.album + ' by ' + album.artist + ' · @' + who + ' on Spindeck',
     url: shareLink('review', who + '/' + album.album), file: shareFilename(album),
   };
@@ -668,7 +665,9 @@ async function buildPlaylistCard(pl, tracks) {
   const MAIN = "'DM Sans', system-ui, sans-serif", MONO = "'DM Sans', system-ui, sans-serif";
   // A moving cover (mp4) cannot be drawn; fall back to the first track's art.
   const src = (typeof plIsVideo === 'function' && plIsVideo(pl.image)) ? (tracks[0] && tracks[0].image) : pl.image;
-  const { cv, g, img, gold } = await shBase(src);
+  const { cv, g, img, gold } = await scBase(src);
+  g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(0, 0, SC_W, SC_H);   // small type: a darker page
+  g.save(); g.translate(0, 200);             // laid out for 4:5; centred on the 9:16 card (12-30)
   const S = 640, X = (SHARE_W - S) / 2, Y = 110;
   g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 60; g.shadowOffsetY = 24;
   shRoundRect(g, X, Y, S, S, 28); g.fillStyle = '#222'; g.fill(); g.restore();
@@ -695,7 +694,7 @@ async function buildPlaylistCard(pl, tracks) {
     g.font = '400 24px ' + MAIN; g.fillStyle = 'rgba(232,226,214,0.5)';
     g.fillText(shWrap(g, t.artist || '', SHARE_W - 90 - (150 + tw + 18), 1)[0] || '', 150 + tw + 18, ry);
   });
-  shFooter(g, MAIN, MONO, gold);
+  g.restore(); await scFoot(g, scYou());
   return cv;
 }
 /* Favourites: the five records as CDs on a ring around the handle — the
@@ -703,7 +702,9 @@ async function buildPlaylistCard(pl, tracks) {
    the same five named in that order beneath. */
 async function buildFavsCard(P, favs) {
   const MAIN = "'DM Sans', system-ui, sans-serif", MONO = "'DM Sans', system-ui, sans-serif";
-  const { cv, g, gold } = await shBase(favs[0] && favs[0].image);
+  const { cv, g, gold } = await scBase(favs[0] && favs[0].image);
+  g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(0, 0, SC_W, SC_H);   // small type: a darker page
+  g.save(); g.translate(0, 200);             // laid out for 4:5; centred on the 9:16 card (12-30)
   const CX = SHARE_W / 2, CY = 470, RING = 262, R = 104;
   const imgs = await Promise.all(favs.map(a => shLoadImage(a.image)));
   favs.forEach((a, i) => {
@@ -739,7 +740,7 @@ async function buildFavsCard(P, favs) {
     g.font = '400 26px ' + MAIN; g.fillStyle = 'rgba(232,226,214,0.55)';
     g.textAlign = 'right'; g.fillText(shWrap(g, a.artist + (a.year ? '  ·  ' + a.year : ''), 360, 1)[0] || '', SHARE_W - M, y); g.textAlign = 'left';
   });
-  shFooter(g, MAIN, MONO, gold);
+  g.restore(); await scFoot(g, scYou());
   return cv;
 }
 /* Artist (csharpdeveloper, 11-30): the photo as a big circle on its own
@@ -774,8 +775,8 @@ window.sdShareArtist = function (btn) {
 /* ── the sheet ──────────────────────────────────────────────── */
 /* THE FULL-PAGE SHARE (12-01, Eric: "the exact same thing as the dm stories,
    where it becomes a full page share"): the cover blurred behind everything,
-   a close button and "Share" up top, the Send to row (Your story + friends),
-   the story card big in the middle, then Instagram · X · Save image. Same ids
+   a close button and "Share" up top, the row of friends (Your story first),
+   the card big in the middle, then Text message · Instagram · Save image, bare icons (12-30). Same ids
    and classes the rest of this file drives (.sd-share-dm, .sd-share-preview
    canvas, .sd-share-note, [data-app]). */
 function ensureShareSheet() {
@@ -793,8 +794,8 @@ function ensureShareSheet() {
       <b class="sd-sp-title">Share</b><span class="sd-sp-sp"></span>
     </header>
     <div class="sd-share-dm"></div>
-    <div class="sd-share-preview"><canvas></canvas><div class="sd-share-note"></div></div>
-    <div class="sd-sp-apps">${app('ig', 'Instagram')}${app('tumblr', 'Tumblr')}${app('save', 'Save image')}</div>`;
+    <div class="sd-share-preview"><canvas></canvas><video muted loop playsinline autoplay hidden></video><div class="sd-share-note"></div></div>
+    <div class="sd-sp-apps">${app('sms', 'Text message')}${app('ig', 'Instagram')}${app('save', 'Save image')}</div>`;
   ov.addEventListener('click', e => e.stopPropagation());
   ov.querySelector('.sd-sp-x').addEventListener('click', closeShareSheet);
   ov.querySelectorAll('[data-app]').forEach(b => b.addEventListener('click', () => shareAct(ov, b.dataset.app, b)));
@@ -803,8 +804,17 @@ function ensureShareSheet() {
 }
 window.closeShareSheet = function () {
   const ov = document.getElementById('sd-share');
-  if (ov) ov.classList.remove('open');
+  if (ov) { ov.classList.remove('open'); shareClip(ov, null); }
 };
+// the finished video over the still card, playing round and round (null = take it away)
+function shareClip(ov, file) {
+  const v = ov.querySelector('.sd-share-preview video');
+  if (ov._url) { URL.revokeObjectURL(ov._url); ov._url = ''; }
+  v.hidden = !file;
+  if (!file) { v.pause(); v.removeAttribute('src'); return; }
+  v.muted = true; v.src = ov._url = URL.createObjectURL(file);
+  v.play().catch(() => {});
+}
 
 /* openShareSheet(el, job) — or the old (el, album, review), which becomes a
    review job so the log sheet's Share and shareMyReview keep working. */
@@ -815,7 +825,9 @@ window.openShareSheet = async function (triggerEl, job, review) {
              || document.querySelector('.app-screen') || document.body;
   const ov = ensureShareSheet();
   host.appendChild(ov);
-  ov._job = job; ov._file = null;
+  ov._job = job; ov._file = null; shareClip(ov, null);
+  const ready = on => ov.querySelectorAll('[data-app]').forEach(b => { b.disabled = !on; });
+  ready(false); ov.querySelector('[data-app="save"] > span:last-child').textContent = 'Save image';
   const bgEl = ov.querySelector('.sd-sp-bg');
   if (bgEl) bgEl.style.backgroundImage = job.bg ? `url("${String(job.bg).replace(/\/(\d+)x-/, '/250x250-').replace(/"/g, '%22')}")` : '';
   const ttl = ov.querySelector('.sd-sp-title'); if (ttl) ttl.textContent = job.title || 'Share';
@@ -837,7 +849,19 @@ window.openShareSheet = async function (triggerEl, job, review) {
     const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
     if (blob) ov._file = new File([blob], job.file || 'spindeck.png', { type: 'image/png' });
   } catch (e) { /* tainted canvas — the image buttons say so below */ }
-  ov.querySelector('[data-app="save"]').disabled = !ov._file;
+  /* The spinning CD (scVideo). The image is already there if it can't be made. */
+  const live = () => ov._job === job && ov.isConnected && ov.classList.contains('open');
+  if (ov._file && cv.parts && cv.parts.spins && scCanVideo()) {
+    ov.querySelector('[data-app="save"] > span:last-child').textContent = 'Save video';
+    shareNote(ov, 'Making your video…', true);
+    let clip = null;
+    try { clip = await scVideo(cv.parts, ov._file.name.replace(/\.png$/, '.mp4'), live, f => { if (live()) shareNote(ov, 'Making your video… ' + Math.round(f * 100) + '%', true); }); }
+    catch (e) { console.warn('share video', e); }
+    if (!live()) return;
+    if (clip) { ov._file = clip; shareClip(ov, clip); }
+    else ov.querySelector('[data-app="save"] > span:last-child').textContent = 'Save image';
+  }
+  ready(true); ov.querySelector('[data-app="save"]').disabled = !ov._file;
   if (!ov._file) shareNote(ov, "Couldn't build the image — the cover blocked the canvas read. Text and links still work.", true);
   else shareNote(ov, '', false);
 };
@@ -854,6 +878,7 @@ function shareFit(ov) {
   const k = Math.min(W / c.width, H / c.height);
   c.style.width = Math.floor(c.width * k) + 'px';
   c.style.height = Math.floor(c.height * k) + 'px';
+  const v = box.querySelector('video'); v.style.width = c.style.width; v.style.height = c.style.height;
   if (!ov._fitRO && window.ResizeObserver) { ov._fitRO = new ResizeObserver(() => shareFit(ov)); ov._fitRO.observe(box); }
 }
 
@@ -872,7 +897,6 @@ function shareDmRow(ov, job) {
   const story = typeof sdStoryAdd === 'function'
     ? `<button class="sd-share-dm-face sd-share-dm-story" type="button"><span class="sd-share-dm-av" style="background-image:url('${esc(P0.pic || (typeof feedFace === 'function' ? feedFace('you') : ''))}')"><b>+</b></span><span>Your story</span></button>` : '';
   box.innerHTML = `
-    <div class="sd-share-dm-hd">Send to</div>
     <div class="sd-share-dm-faces">${story}${fs.map(f => `
       <button class="sd-share-dm-face" type="button" data-u="${esc(f.user)}"><span class="sd-share-dm-av" style="background-image:url('${esc(f.face)}')"><i>✓</i></span><span>${esc(f.user)}</span></button>`).join('')}
     </div>
@@ -926,9 +950,11 @@ function shareAct(ov, app, btn) {
   const job = ov._job; if (!job) return;
   const words = job.text + (job.url ? ' ' + job.url : '');
   const nav = (data) => navigator.share ? navigator.share(data).catch(() => {}) : null;
-  if (app === 'ig') {
-    if (ov._file && navigator.canShare && navigator.canShare({ files: [ov._file] })) nav({ files: [ov._file], title: 'Spindeck', text: job.text });
-    else shareNote(ov, ov._file ? 'Save the image below, then post it to Instagram.' : 'No image to share yet.');
+  // a phone's own share sheet takes the picture to either app; without one, a text gets the words
+  if ((app === 'ig' || app === 'sms') && ov._file && navigator.canShare && navigator.canShare({ files: [ov._file] })) {
+    nav(app === 'sms' ? { files: [ov._file], text: job.text } : { files: [ov._file] });   // words beside a file can hide Instagram from the menu
+  } else if (app === 'ig') {
+    shareNote(ov, ov._file ? 'Save it below, then post it to Instagram.' : 'No image to share yet.');
   } else if (app === 'tumblr') {
     /* Tumblr (12-01, in X's place): the share tool takes a link + caption; the
        picture goes up from Save image (a web page can't hand Tumblr a file) */
@@ -952,6 +978,9 @@ function shareAct(ov, app, btn) {
 }
 function shareSave(ov) {
   if (!ov._file) return;
+  // an iPhone downloads a video to Files; its share menu's "Save Video" puts it in Photos
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && ov._file.type === 'video/mp4' && navigator.canShare && navigator.canShare({ files: [ov._file] })) { navigator.share({ files: [ov._file] }).catch(() => {}); return; }
   const url = URL.createObjectURL(ov._file);
   const a = document.createElement('a');
   a.href = url; a.download = ov._file.name;
@@ -971,56 +1000,82 @@ window.shareMyReview = function (btn, albumName) {
   openShareSheet(btn, shareJobReview(album, { rating: d.rating || 0, text: d.text || '', songs: d.songs || [] }));
 };
 
-/* ══ THE STORY CARD (csharpdeveloper, Eric 12-01: "make things match our
-   current aesthetic … the exact same thing as the dm stories, where it becomes
-   a full page share … styled like we do it now with rating and album, and if u
-   just share directly from the album or artist page it just shows the overall
-   ratings and for artist it shows several albums … the spindeck logo in the
-   lower right, the full one"). A 1080×1920 (9:16, an Instagram story) picture
-   of the DM story (stories.js): blurred cover, who shared it, big score +
-   discs, the CD, title / artist, the review on a feathered dark backing, then
-   the song reviews (or an artist's albums), the belt logo + wordmark lower
-   right. The content block is laid out first and shrunk to fit (CD, then
-   review lines, then rows), then centred in the space between header and logo.
+/* ══ THE SHARE CARD (csharp-beta, Eric 12-30: "all shareables are gonna be the phone
+   size … i like this album blurred look with the cd, lets do this swipe page look
+   minus the songs, and your profile and username in the lower left and the spindeck
+   logo just img in the lower right"). Every share is 1080×1920, an Instagram story's
+   own size, so it fills the phone and nothing is scaled up. It is Swipe's page
+   (doomscroll.css .ds-card / .ds-score / .ds-disc / .ds-title) × K; a review's words
+   go where the songs were. An artist: their photo, then up to five albums. The block
+   is laid out first, shrunk to fit (CD, then words, then rows) and centred.
 
-   spec = { kind: 'album' | 'artist', image, title, artist, year,
-            who: { name, face, sub }, rating, avg, avgLine, text,
-            rows: [{ n, title, rating, image?, sub? }], rowsLabel } */
-const SC_W = 1080, SC_H = 1920;
+   spec = { kind: 'album' | 'artist', image, title, artist, year, who: { name, face },
+            rating, by, avg, count, countLabel, text, rows: [{ title, sub, rating, image }] }
+   who = YOU, always (lower left); by = whose review it is, when it isn't yours. */
+const SC_W = 1080, SC_H = 1920, SC_K = SC_W / 390, SC_M = 72;
 const SC_MAIN = "'DM Sans', system-ui, sans-serif";
-function scWallpaper(g, img, accent) {
-  g.fillStyle = '#0d0d12'; g.fillRect(0, 0, SC_W, SC_H);
-  if (img) {
-    const small = document.createElement('canvas');
-    small.width = 36; small.height = 64;
-    const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high';
-    shCover(sg, img, 0, 0, 36, 64);
-    g.save(); g.imageSmoothingQuality = 'high'; g.globalAlpha = 0.55;
-    try { g.filter = 'blur(40px)'; } catch (e) {}
-    const o = 0.15;
-    g.drawImage(small, -SC_W * o, -SC_H * o, SC_W * (1 + 2 * o), SC_H * (1 + 2 * o));
-    g.restore();
-  }
-  if (accent) {                                   // the story's colour glow behind the CD
-    const r = g.createRadialGradient(SC_W / 2, SC_H * 0.36, 0, SC_W / 2, SC_H * 0.36, SC_W * 0.9);
-    r.addColorStop(0, accent); r.addColorStop(1, 'rgba(0,0,0,0)');
-    g.save(); g.globalAlpha = 0.35; g.fillStyle = r; g.fillRect(0, 0, SC_W, SC_H); g.restore();
-  }
-  const ramp = g.createLinearGradient(0, 0, 0, SC_H);
-  ramp.addColorStop(0, 'rgba(10,10,14,0.45)'); ramp.addColorStop(0.5, 'rgba(10,10,14,0.30)'); ramp.addColorStop(1, 'rgba(10,10,14,0.80)');
-  g.fillStyle = ramp; g.fillRect(0, 0, SC_W, SC_H);
+const SC_INK = '#f3eee6', SC_DIM = 'rgba(243,238,230,0.65)', SC_FOOT = SC_H - 116;
+// Deezer covers at their largest (1000px): the shelf may hold a smaller one
+function scBig(src) {
+  const big = String(src || '').replace(/\/\d+x\d+-/, '/1000x1000-');
+  return big === src ? shLoadImage(src) : shLoadImage(big).then(i => i || shLoadImage(src));
 }
-/* a soft dark backing: the shadow of a rect drawn off-canvas — feathered on
-   every engine (ctx.filter isn't everywhere) */
-function scFeather(g, x, y, w, h, a) {
-  g.save();
-  g.shadowColor = 'rgba(0,0,0,' + a + ')'; g.shadowBlur = 34; g.shadowOffsetX = 4000;
-  g.fillStyle = '#000'; g.fillRect(x - 4000 + 14, y + 10, w - 28, h - 20);
+// any CSS colour as rgba() at this alpha
+function scAlpha(g, col, a) {
+  g.save(); g.fillStyle = '#6b6b78'; g.fillStyle = col; const c = g.fillStyle; g.restore();
+  const n = c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/[\d.]+/g).slice(0, 3);
+  return 'rgba(' + n.join(',') + ',' + a + ')';
+}
+// Swipe's background: the album's colour, a glow of its accent behind the CD, the cover blurred over both
+function scWallpaper(g, img, cols) {
+  g.fillStyle = '#16161c'; g.fillRect(0, 0, SC_W, SC_H);
+  g.fillStyle = scAlpha(g, cols.box1color || '#16161c', 1); g.fillRect(0, 0, SC_W, SC_H);
+  const down = g.createLinearGradient(0, 0, 0, SC_H);
+  down.addColorStop(0, 'rgba(0,0,0,0)'); down.addColorStop(1, 'rgba(0,0,0,0.45)');
+  g.fillStyle = down; g.fillRect(0, 0, SC_W, SC_H);
+  const acc = cols.accent || '#6b6b78', RX = SC_W * 1.2, RY = SC_H * 0.65;
+  g.save(); g.translate(SC_W / 2, SC_H * 0.3); g.scale(1, RY / RX);
+  const glow = g.createRadialGradient(0, 0, 0, 0, 0, RX);
+  glow.addColorStop(0, scAlpha(g, acc, 0.55)); glow.addColorStop(0.72, scAlpha(g, acc, 0));
+  g.fillStyle = glow; g.fillRect(-SC_W, -SC_H * 3, SC_W * 2, SC_H * 6); g.restore();
+  if (!img) return;
+  // down to 36px and back up: a blur on every engine; the filter, where there is one, only smooths it
+  const small = document.createElement('canvas'); small.width = 36; small.height = 64;
+  const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; shCover(sg, img, 0, 0, 36, 64);
+  g.save(); g.imageSmoothingQuality = 'high'; g.globalAlpha = 0.32;
+  try { g.filter = 'blur(40px) saturate(1.4)'; } catch (e) {}
+  const o = 0.15; g.drawImage(small, -SC_W * o, -SC_H * o, SC_W * (1 + 2 * o), SC_H * (1 + 2 * o));
   g.restore();
 }
-function scDiscs(g, cx, cy, r, step, val, gold, empty, hole) {
-  let x = cx - step * 2;
-  for (let i = 0; i < 5; i++) { shVinyl(g, x, cy, r, gold, empty, hole, val - i); x += step; }
+async function scBase(src) {
+  try { await Promise.all(['700 60px', '600 40px', '400 38px'].map(f => document.fonts.load(f + " 'DM Sans'"))); } catch (e) {}
+  const cv = document.createElement('canvas'); cv.width = SC_W; cv.height = SC_H;
+  const g = cv.getContext('2d'), img = src ? await scBig(src) : null;
+  let cols = {}; try { cols = (src && (await computeAlbumColors(src))) || {}; } catch (e) {}
+  scWallpaper(g, img, cols);
+  return { cv, g, img, cols, gold: cols.star || cols.accent || '#e8a83c' };
+}
+// lower left: you, face and username. Lower right: the logo, the mark alone
+async function scFoot(g, who) {
+  const FR = 44, y = SC_FOOT, face = who.face ? await shLoadImage(who.face) : null;
+  g.save(); g.beginPath(); g.arc(SC_M + FR, y, FR, 0, Math.PI * 2); g.clip();
+  g.fillStyle = '#2a2a2e'; g.fillRect(SC_M, y - FR, FR * 2, FR * 2);
+  if (face) shCover(g, face, SC_M, y - FR, FR * 2, FR * 2);
+  g.restore();
+  g.textAlign = 'left'; g.fillStyle = SC_INK; g.font = '600 42px ' + SC_MAIN;
+  g.fillText(scEllipsis(g, who.name, 640), SC_M + FR * 2 + 24, y + 14);
+  const LOGO = 92;
+  g.save(); g.translate(SC_W - SC_M - LOGO, y - LOGO / 2); g.scale(LOGO / 221, LOGO / 221);
+  g.fillStyle = SC_INK; g.fill(new Path2D(SD_MARK), 'evenodd'); g.restore();
+}
+// five rating discs, centred on cx; their holes are see-through, so they are cut on a layer of their own
+function scDiscs(g, cx, cy, r, step, val, on) {
+  const c = document.createElement('canvas'); c.width = Math.ceil(step * 4 + r * 2 + 4); c.height = Math.ceil(r * 2 + 4);
+  const q = c.getContext('2d'), y = c.height / 2;
+  for (let i = 0; i < 5; i++) shVinyl(q, r + 2 + i * step, y, r, on, 'rgba(255,255,255,0.3)', '#000', val - i);
+  q.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 5; i++) { q.beginPath(); q.arc(r + 2 + i * step, y, r * 0.225, 0, Math.PI * 2); q.fill(); }
+  g.drawImage(c, cx - c.width / 2, cy - y);
 }
 function scEllipsis(g, t, w) {
   t = String(t || '');
@@ -1028,227 +1083,209 @@ function scEllipsis(g, t, w) {
   while (t.length && g.measureText(t + '…').width > w) t = t.slice(0, -1);
   return t + '…';
 }
+function scDiscShadow(g, cx, cy, S) {
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 40 * SC_K; g.shadowOffsetY = 18 * SC_K;
+  g.beginPath(); g.arc(cx, cy, S / 2 - 1, 0, Math.PI * 2); g.fillStyle = '#17171b'; g.fill(); g.restore();
+}
+// the CD as Swipe draws it (an artist: just their round photo)
+function scDisc(g, img, cx, cy, S, base, plain) {
+  const R = S / 2, disc = r => { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); };
+  disc(R); g.fillStyle = '#17171b'; g.fill();
+  g.save(); g.imageSmoothingQuality = 'high'; disc(R); g.clip(); if (img) shCover(g, img, cx - R, cy - R, S, S); g.restore();
+  g.strokeStyle = 'rgba(255,255,255,0.1)'; g.lineWidth = SC_K; disc(R); g.stroke();
+  if (plain) return;
+  if (g.createConicGradient) {
+    const sheen = g.createConicGradient(-Math.PI / 3, cx, cy);
+    [[0, 0], [0.08, 0], [0.13, 0.22], [0.2, 0], [0.5, 0], [0.58, 0.16], [0.66, 0], [1, 0]].forEach(([s, a]) => sheen.addColorStop(s, 'rgba(255,255,255,' + a + ')'));
+    g.save(); g.globalCompositeOperation = 'screen'; disc(R); g.fillStyle = sheen; g.fill(); g.restore();
+  }
+  const H = S * 0.11;
+  g.fillStyle = 'rgba(220,220,230,0.35)'; disc(H); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.4)'; disc(H * 0.566); g.fill();
+  g.fillStyle = scAlpha(g, base, 1); disc(H * 0.49); g.fill();
+}
 async function buildStoryCard(spec) {
-  try { await Promise.all(['800 60px', '700 40px', '400 38px'].map(f => document.fonts.load(f + " 'DM Sans'"))); } catch (e) {}
-  const cv = document.createElement('canvas'); cv.width = SC_W; cv.height = SC_H;
-  const g = cv.getContext('2d');
-  const [img, face, word] = await Promise.all([
-    spec.image ? shLoadImage(spec.image) : null,
-    spec.who && spec.who.face ? shLoadImage(spec.who.face) : null,
-    shLoadImage('images/spindeck-wordmark-white.png')]);
-  const rowImgs = await Promise.all((spec.rows || []).slice(0, 5).map(r => r.image ? shLoadImage(r.image) : null));
-  let cols = {};
-  try { cols = (spec.image && (await computeAlbumColors(spec.image))) || {}; } catch (e) {}
-  const GOLD = '#e8a83c', INK = '#f3eee6', DIM = 'rgba(243,238,230,0.62)', EMPTY = 'rgba(255,255,255,0.26)', HOLE = '#1a1a20';
-  scWallpaper(g, img, cols.box1color);
-  const M = 80;
-
-  // ── who shared it (top left): face, name, what they did
-  if (spec.who) {
-    const FY = 104, FR = 44;
-    g.save(); g.beginPath(); g.arc(M + FR, FY + FR, FR, 0, Math.PI * 2); g.clip();
-    g.fillStyle = '#2a2a2e'; g.fillRect(M, FY, FR * 2, FR * 2);
-    if (face) shCover(g, face, M, FY, FR * 2, FR * 2);
-    g.restore();
-    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 3;
-    g.beginPath(); g.arc(M + FR, FY + FR, FR + 1.5, 0, Math.PI * 2); g.stroke();
-    g.textAlign = 'left'; g.fillStyle = INK; g.font = '700 40px ' + SC_MAIN;
-    g.fillText(scEllipsis(g, spec.who.name, 700), M + FR * 2 + 26, FY + 40);
-    g.fillStyle = DIM; g.font = '400 30px ' + SC_MAIN;
-    g.fillText(scEllipsis(g, spec.who.sub || '', 700), M + FR * 2 + 26, FY + 82);
-  }
-
-  // ── measure the content block, shrinking until it fits
-  const TOP = 250, BOT = SC_H - 190, AVAIL = BOT - TOP, TW = SC_W - M * 2;
-  const isA = spec.kind === 'artist';
-  g.font = '700 62px ' + SC_MAIN;
-  const titleLines = shWrap(g, spec.title, TW, 2);
-  const allText = (spec.text || '').trim();
-  let revMax = 7, rowMax = Math.min(5, (spec.rows || []).length), S = 560;
-  const ROW_H = isA ? 96 : 66;
-  const layout = () => {
-    g.font = '400 38px ' + SC_MAIN;
-    const rev = allText ? shWrap(g, allText, TW - 64, revMax) : [];
-    const h = { score: 236, cd: S, title: 30 + titleLines.length * 72 + 54, rev: rev.length ? 40 + rev.length * 54 + 48 : 0,
-      rows: rowMax ? 44 + 52 + rowMax * ROW_H : 0 };
-    return { rev, h, total: h.score + h.cd + h.title + h.rev + h.rows };
-  };
-  let L = layout();
-  while (L.total > AVAIL && S > 340) { S -= 20; L = layout(); }
-  while (L.total > AVAIL && revMax > 3) { revMax--; L = layout(); }
-  while (L.total > AVAIL && rowMax > 2) { rowMax--; L = layout(); }
-  let y = TOP + Math.max(0, (AVAIL - L.total) / 2);
-  const CX = SC_W / 2;
-
-  // ── the score: big number + its line, discs under (the story's block)
-  const mine = spec.rating > 0, val = mine ? spec.rating : (spec.avg || 0);
-  g.font = '800 156px ' + SC_MAIN;
-  const num = val ? val.toFixed(1) : '–', nw = g.measureText(num).width;
+  /* In layers, so the video can turn the CD and put rain behind it: cv = the background,
+     g = everything over it on a clear canvas, disc = the CD by itself (cv.parts). */
+  const { cv, g: back, img, cols, gold } = await scBase(spec.image);
+  const plate = document.createElement('canvas'); plate.width = SC_W; plate.height = SC_H; plate.getContext('2d').drawImage(cv, 0, 0);
+  const front = document.createElement('canvas'); front.width = SC_W; front.height = SC_H;
+  const g = front.getContext('2d');
+  const rows = (spec.rows || []).slice(0, 5), rowImgs = await Promise.all(rows.map(r => r.image ? shLoadImage(r.image) : null));
   const T = (window.sdT || ((k, e) => e != null ? e : k));
-  const l1 = mine ? '@' + spec.who.name : (isA ? T('Artist') : T('Average'));
-  const l2 = mine ? (spec.avg ? T('avg', 'avg') + ' ' + spec.avg.toFixed(1) : T('rating', 'rating')) : (spec.avgLine || '');
-  g.font = '700 34px ' + SC_MAIN; const w1 = g.measureText(l1).width;
-  g.font = '400 28px ' + SC_MAIN; const w2 = g.measureText(l2).width;
-  const sw = Math.min(380, Math.max(w1, w2)), gx = CX - (nw + 24 + sw) / 2, base = y + 130;
+  const isA = spec.kind === 'artist', TW = SC_W - SC_M * 2, CX = SC_W / 2, ROW = 104, LH = 56;
+
+  // ── what goes in, shrunk until it fits above the footer
+  const yr = !isA && spec.year ? String(spec.year) : '';
+  g.font = '400 38px ' + SC_MAIN; const yw = yr ? g.measureText(yr).width + 20 : 0;
+  g.font = '600 62px ' + SC_MAIN; const title = shWrap(g, spec.title, TW - yw, 2);
+  const words = (spec.text || '').trim(), sign = spec.by && !(spec.rating > 0) ? '@' + spec.by : '';
+  const TOP = 130, AVAIL = SC_FOOT - 100 - TOP;
+  let S = 800, revMax = 10, rowMax = rows.length, rev = [], total = 0;
+  const SCORE = 254, HEAD = 44 + title.length * 72 + 56;
+  const measure = () => {
+    g.font = '400 40px ' + SC_MAIN; rev = words ? shWrap(g, words, TW, revMax) : [];
+    total = SCORE + S + HEAD + (rev.length ? 52 + rev.length * LH + (sign ? LH : 0) : 0) + (rowMax ? 48 + rowMax * ROW : 0);
+  };
+  measure();
+  while (total > AVAIL && S > 520) { S -= 20; measure(); }
+  while (total > AVAIL && revMax > 3) { revMax--; measure(); }
+  while (total > AVAIL && rowMax > 2) { rowMax--; measure(); }
+  let y = TOP + Math.max(0, (AVAIL - total) / 2);
+
+  // ── the score: the number, what it is beside it, the discs under it
+  const own = spec.rating > 0, val = own ? spec.rating : spec.avg || 0, hue = own && !spec.by ? '#4fd18b' : null;
+  const l1 = own ? (spec.by ? '@' + spec.by : T('My rating', 'My rating')) : spec.count || '';
+  const l2 = own ? (spec.avg ? T('avg', 'avg') + ' ' + spec.avg.toFixed(1) : '') : spec.count ? spec.countLabel : '';
+  const BIG = '700 140px ' + SC_MAIN, L1 = '600 38px ' + SC_MAIN, L2 = '400 30px ' + SC_MAIN, num = val ? val.toFixed(1) : '–';
+  const spaced = v => { try { g.letterSpacing = v; } catch (e) {} };
+  g.font = BIG; spaced('-4px'); const nw = g.measureText(num).width; spaced('0px');
+  g.font = L1; const a1 = scEllipsis(g, l1, 420), w1 = g.measureText(a1).width; g.font = L2; const w2 = g.measureText(l2).width;
+  const side = Math.max(w1, w2), gx = CX - (nw + (side ? 26 + side : 0)) / 2, base = y + 112;
   g.textAlign = 'left';
-  g.font = '800 156px ' + SC_MAIN; g.fillStyle = mine ? GOLD : INK; g.fillText(num, gx, base);
-  g.font = '700 34px ' + SC_MAIN; g.fillStyle = INK; g.fillText(scEllipsis(g, l1, 380), gx + nw + 24, base - 40);
-  g.font = '400 28px ' + SC_MAIN; g.fillStyle = DIM; g.fillText(scEllipsis(g, l2, 380), gx + nw + 24, base);
-  scDiscs(g, CX, base + 62, 24, 60, val, mine ? GOLD : INK, EMPTY, HOLE);
-  y += L.h.score;
+  g.font = BIG; spaced('-4px'); g.fillStyle = hue || SC_INK; g.fillText(num, gx, base); spaced('0px');
+  g.font = L1; g.fillStyle = SC_INK; g.fillText(a1, gx + nw + 26, base - 38);
+  g.font = L2; g.fillStyle = SC_DIM; g.fillText(l2, gx + nw + 26, base);
+  scDiscs(g, CX, base + 66, 28, 64, val, hue || gold);
+  y += SCORE;
 
-  // ── the CD (an artist: their round photo)
-  const cy = y + S / 2;
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 60; g.shadowOffsetY = 26;
-  g.beginPath(); g.arc(CX, cy, S / 2, 0, Math.PI * 2); g.fillStyle = '#17171b'; g.fill(); g.restore();
-  if (img) { g.save(); g.beginPath(); g.arc(CX, cy, S / 2, 0, Math.PI * 2); g.clip(); shCover(g, img, CX - S / 2, cy - S / 2, S, S); g.restore(); }
-  g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 3;
-  g.beginPath(); g.arc(CX, cy, S / 2 - 1.5, 0, Math.PI * 2); g.stroke();
-  if (!isA) {
-    if (g.createConicGradient) {                  // the CD's sheen
-      const sheen = g.createConicGradient(0.5, CX, cy);
-      [[0, 0], [0.08, 0], [0.13, 0.2], [0.2, 0], [0.5, 0], [0.58, 0.14], [0.66, 0], [1, 0]].forEach(([s, a]) => sheen.addColorStop(s, 'rgba(255,255,255,' + a + ')'));
-      g.save(); g.globalCompositeOperation = 'screen'; g.beginPath(); g.arc(CX, cy, S / 2, 0, Math.PI * 2); g.fillStyle = sheen; g.fill(); g.restore();
-    }
-    const hr = S * 0.11;
-    g.fillStyle = 'rgba(220,220,230,0.45)'; g.beginPath(); g.arc(CX, cy, hr, 0, Math.PI * 2); g.fill();
-    g.fillStyle = HOLE; g.beginPath(); g.arc(CX, cy, hr * 0.38, 0, Math.PI * 2); g.fill();
-  }
-  y += S;
+  const cdY = y + S / 2, disc = document.createElement('canvas'); disc.width = disc.height = S + 8;
+  scDiscShadow(g, CX, cdY, S);
+  scDisc(disc.getContext('2d'), img, S / 2 + 4, S / 2 + 4, S, cols.box1color || '#16161c', isA);
+  y += S + 44;
 
-  // ── title, artist · year
-  g.textAlign = 'center';
-  y += 30;
-  g.font = '700 62px ' + SC_MAIN; g.fillStyle = INK;
-  titleLines.forEach(t => { y += 72; g.fillText(t, CX, y - 14); });
-  g.font = '400 38px ' + SC_MAIN; g.fillStyle = DIM;
-  y += 50; g.fillText(scEllipsis(g, isA ? T('Artist') : (spec.artist || '') + (spec.year ? '  ·  ' + spec.year : ''), TW), CX, y - 6);
-  y += 4;
+  // ── title with the year after it, artist
+  g.font = '600 62px ' + SC_MAIN;
+  title.forEach((t, i) => {
+    y += 72; const last = yr && i === title.length - 1;
+    g.font = '600 62px ' + SC_MAIN; const w = g.measureText(t).width, x = CX - (w + (last ? yw : 0)) / 2;
+    g.fillStyle = SC_INK; g.fillText(t, x, y - 12);
+    if (last) { g.font = '400 38px ' + SC_MAIN; g.fillStyle = 'rgba(243,238,230,0.55)'; g.fillText(yr, x + w + 20, y - 12); }
+  });
+  g.textAlign = 'center'; g.font = '400 44px ' + SC_MAIN; g.fillStyle = 'rgba(243,238,230,0.8)';
+  y += 56; g.fillText(scEllipsis(g, isA ? T('Artist') : spec.artist || '', TW), CX, y - 8);
 
-  // ── the review, on a feathered backing
-  if (L.rev.length) {
-    y += 40;
-    const bh = L.rev.length * 54 + 48;
-    scFeather(g, M - 10, y, TW + 20, bh, 0.5);
-    g.textAlign = 'left'; g.font = '400 38px ' + SC_MAIN; g.fillStyle = INK;
-    L.rev.forEach((t, i) => g.fillText(t, M + 22, y + 24 + 40 + i * 54));
-    y += bh;
+  // ── the review, where Swipe has the songs: a few lines centred, more than that set left
+  if (rev.length) {
+    const mid = rev.length < 4; y += 52;
+    g.font = '400 40px ' + SC_MAIN;
+    // centred lines of about the same length: no single word left on the last one
+    if (mid && rev.length > 1) for (let w = TW - 20; w > TW / 2; w -= 20) { const r = shWrap(g, words, w, revMax); if (r.length > rev.length) break; rev = r; }
+    g.fillStyle = SC_INK; g.textAlign = mid ? 'center' : 'left';
+    if (sign) rev = rev.concat(sign);
+    rev.forEach((t, i) => { if (sign && i === rev.length - 1) g.fillStyle = SC_DIM; g.fillText(t, mid ? CX : SC_M, y + 40); y += LH; });
   }
 
-  // ── song reviews / top songs / albums
-  if (rowMax) {
-    y += 44;
-    g.textAlign = 'left'; g.font = '700 26px ' + SC_MAIN; g.fillStyle = DIM;
-    try { g.letterSpacing = '3px'; } catch (e) {}
-    g.fillText(T(spec.rowsLabel || 'Songs').toUpperCase(), M, y + 30);
-    try { g.letterSpacing = '0px'; } catch (e) {}
-    y += 52;
-    spec.rows.slice(0, rowMax).forEach((r, i) => {
-      const mid = y + ROW_H / 2;
-      let x = M;
-      if (isA) {
-        const T = 76;
-        g.save(); shRoundRect(g, x, mid - T / 2, T, T, 10); g.clip(); g.fillStyle = '#2a2a2e'; g.fillRect(x, mid - T / 2, T, T);
-        if (rowImgs[i]) shCover(g, rowImgs[i], x, mid - T / 2, T, T);
-        g.restore();
-        x += T + 24;
-      } else {
-        g.textAlign = 'left'; g.font = '400 30px ' + SC_MAIN; g.fillStyle = DIM; g.fillText(String(r.n || i + 1), x, mid + 11);
-        x += 56;
-      }
-      const discW = 26 * 4 + 22, rx = SC_W - M - discW;
-      g.font = '800 32px ' + SC_MAIN; g.fillStyle = GOLD; g.textAlign = 'right';
-      g.fillText((+r.rating || 0).toFixed(1), rx - 22, mid + 11);
-      g.textAlign = 'left';
-      const tw = rx - 22 - 80 - x;
-      if (isA && r.sub) {
-        g.font = '700 32px ' + SC_MAIN; g.fillStyle = INK; g.fillText(scEllipsis(g, r.title, tw), x, mid - 4);
-        g.font = '400 26px ' + SC_MAIN; g.fillStyle = DIM; g.fillText(scEllipsis(g, r.sub, tw), x, mid + 30);
-      } else {
-        g.font = (isA ? '700' : '400') + ' 32px ' + SC_MAIN; g.fillStyle = INK; g.fillText(scEllipsis(g, r.title, tw), x, mid + 11);
-      }
-      let dx = rx + 11;
-      for (let k = 0; k < 5; k++) { shVinyl(g, dx, mid, 11, GOLD, EMPTY, HOLE, (+r.rating || 0) - k); dx += 26; }
-      y += ROW_H;
-    });
-  }
-
-  // ── the full logo, lower right: the INTRO's belt-drive mark (12-01, Eric: "the
-  //    one we use for the transition animation") — belt, record, its centre,
-  //    motor, stroked like .sd-intro-draw (26 in its -20 -20 1140 1005 box) — + wordmark
-  const LH = 66, WH = 32, LB = SC_H - 92;
-  let lx = SC_W - M;
-  g.save(); g.globalAlpha = 0.92;
-  if (word) { const ww = word.width * (WH / word.height); g.drawImage(word, lx - ww, LB - WH / 2, ww, WH); lx -= ww + 20; }
-  g.restore();
-  const k = LH / 221, LW = LH;
-  g.save();
-  g.translate(lx - LW, LB - LH / 2); g.scale(k, k);
-  g.fillStyle = 'rgba(243,238,230,0.92)';
-  if (typeof SD_MARK === 'string' && typeof Path2D === 'function') g.fill(new Path2D(SD_MARK), 'evenodd');   // the new solid mark (12-26)
-  g.restore();
+  // ── an artist's albums
+  if (rowMax) y += 48;
+  rows.slice(0, rowMax).forEach((r, i) => {
+    const mid = y + ROW / 2, C = 84, x = SC_M + C + 26, rx = SC_W - SC_M;
+    g.save(); shRoundRect(g, SC_M, mid - C / 2, C, C, 10); g.clip(); g.fillStyle = '#2a2a2e'; g.fillRect(SC_M, mid - C / 2, C, C);
+    if (rowImgs[i]) shCover(g, rowImgs[i], SC_M, mid - C / 2, C, C);
+    g.restore();
+    scDiscs(g, rx - 74, mid, 13, 30, +r.rating || 0, gold);
+    g.textAlign = 'right'; g.font = '700 36px ' + SC_MAIN; g.fillStyle = SC_INK; g.fillText(r.rating ? (+r.rating).toFixed(1) : '–', rx - 172, mid + 13);
+    g.textAlign = 'left'; const tw = rx - 260 - x;
+    g.font = '600 36px ' + SC_MAIN; g.fillText(scEllipsis(g, r.title, tw), x, r.sub ? mid - 3 : mid + 13);
+    if (r.sub) { g.font = '400 28px ' + SC_MAIN; g.fillStyle = SC_DIM; g.fillText(r.sub, x, mid + 33); }
+    y += ROW;
+  });
+  await scFoot(g, spec.who);
+  cv.parts = { back: plate, front, disc, x: CX, y: cdY, image: spec.image, cols, spins: !isA && !!img };
+  scFrame(back, cv.parts, 0);
   return cv;
+}
+// one picture of the card: the background (or the rain), the words, the CD turned by `turn` (0..1)
+function scFrame(g, p, turn, rain) {
+  if (rain) rain(g); else g.drawImage(p.back, 0, 0);
+  g.drawImage(p.front, 0, 0);
+  g.save(); g.translate(p.x, p.y); g.rotate(turn * Math.PI * 2); g.imageSmoothingQuality = 'high';
+  g.drawImage(p.disc, -p.disc.width / 2, -p.disc.height / 2); g.restore();
+}
+
+/* ── THE VIDEO (Eric 12-30: "a video instead of an image of the cd spinning once so it loops
+   nicely"). Made on the phone: every frame is drawn and handed to the browser's own H.264
+   encoder (WebCodecs), vendor/mp4-muxer.js wraps them in an mp4. One turn at Swipe's speed (7s,
+   ds-spin), frame N would be frame 0 again, so it loops without a seam. Rain can't be made to
+   end where it began, so its last FADE frames dissolve into the ones just before the first.
+   → a File, or null: no encoder (older phones), or the page was closed. */
+const SC_FPS = 30, SC_SECS = 7, SC_FADE = 12;
+const scCanVideo = () => typeof VideoEncoder === 'function' && typeof VideoFrame === 'function';
+function scMuxer() {
+  if (window.Mp4Muxer) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/mp4-muxer.js?v=1'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+}
+async function scVideo(parts, name, live, tell) {
+  await scMuxer();
+  let config = null;
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) {
+    const c = { codec, width: SC_W, height: SC_H, bitrate: 10e6, framerate: SC_FPS, avc: { format: 'avc' } };
+    try { if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break; } } catch (e) {}
+  }
+  if (!config) return null;
+  const N = SC_FPS * SC_SECS, rain = window.SDRain && live() ? await SDRain.filmStart(parts.image, parts.cols, SC_W, SC_H) : null;
+  let enc = null;
+  try {
+    const target = new Mp4Muxer.ArrayBufferTarget();
+    const mux = new Mp4Muxer.Muxer({ target, video: { codec: 'avc', width: SC_W, height: SC_H, frameRate: SC_FPS }, fastStart: 'in-memory' });
+    let bad = null;
+    enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => { bad = e; } });
+    enc.configure(config);
+    const cv = document.createElement('canvas'); cv.width = SC_W; cv.height = SC_H; const g = cv.getContext('2d');
+    const kept = [];                                   // the rain's first frames, for the dissolve (¾ size: a phone's memory)
+    if (rain) {
+      for (let i = 0; i < SC_FADE; i++) {
+        const r = rain.frame(); if (!r) return null;
+        const k = document.createElement('canvas'); k.width = SC_W * .75; k.height = SC_H * .75; k.getContext('2d').drawImage(r, 0, 0, k.width, k.height); kept.push(k);
+      }
+      // over rain the words get a drop shadow, as on Swipe (.has-rain)
+      const f = document.createElement('canvas'); f.width = SC_W; f.height = SC_H; const q = f.getContext('2d');
+      q.shadowColor = 'rgba(0,0,0,0.5)'; q.shadowBlur = 24; q.shadowOffsetY = 5; q.drawImage(parts.front, 0, 0);
+      parts = Object.assign({}, parts, { front: f });
+    }
+    for (let i = 0; i < N; i++) {
+      if (bad) throw bad;
+      if (!live()) return null;
+      const r = rain && rain.frame(), late = i - (N - SC_FADE); if (rain && !r) return null;
+      scFrame(g, parts, i / N, r && (c => {
+        c.drawImage(r, 0, 0);
+        if (late >= 0) { c.globalAlpha = (late + 1) / (SC_FADE + 1); c.drawImage(kept[late], 0, 0, SC_W, SC_H); c.globalAlpha = 1; }
+      }));
+      const v = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / SC_FPS), duration: Math.round(1e6 / SC_FPS) });
+      enc.encode(v, { keyFrame: i % 60 === 0 }); v.close();
+      if (i % 6 === 5) tell(i / N);
+      do await new Promise(r => setTimeout(r, 0)); while (enc.encodeQueueSize > 4 && !bad);
+    }
+    await enc.flush(); if (bad) throw bad;
+    mux.finalize();
+    return new File([target.buffer], name, { type: 'video/mp4' });
+  } finally {
+    if (enc && enc.state !== 'closed') enc.close();
+    if (rain) rain.end();
+  }
 }
 
 /* ── the specs each kind of share gets ── */
-function scTracks(album, ms) {
-  if (typeof window.sdDzTracks !== 'function' || !album) return Promise.resolve(null);
-  return Promise.race([window.sdDzTracks(album).catch(() => null), new Promise(r => setTimeout(() => r(null), ms || 2500))]);
-}
-function scMySongs(album) {
-  let all = {}; try { all = logDrafts(); } catch (e) {}
-  const m = new Map();
-  const alb = all['album::' + album.album + '::' + (album.artist || '')];
-  ((alb && alb.songs) || []).forEach(s => { if (s && s.title && +s.rating > 0) m.set(s.title, +s.rating); });
-  const tail = '::' + album.album;
-  Object.keys(all).forEach(k => { if (k.startsWith('song::') && k.endsWith(tail) && +all[k].rating > 0) m.set(k.slice(6, -tail.length), +all[k].rating); });
-  return [...m].map(([title, rating]) => ({ title, rating }));
-}
-const scK = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n || 0);
-function scYou() { const P = window.PROFILE || {}; return { name: P.handle || 'you', face: P.pic || (typeof feedFace === 'function' ? feedFace('you') : '') }; }
-// a review: yours (with your song ratings) or someone else's (`by`)
-async function scReviewSpec(album, review) {
-  if (!(review.rating > 0) && !(review.text || '').trim()) return scAlbumSpec(album);
-  const you = scYou(), by = review.by;
-  const T = (window.sdT || ((k, e) => e != null ? e : k));
-  const did = (review.text || '').trim() ? T('reviewed') : T('rated');
-  const who = by ? { name: by, face: review.face || (typeof feedFace === 'function' ? feedFace(by) : ''), sub: did + ' · ' + T('shared by', 'shared by') + ' @' + you.name }
-                 : { name: you.name, face: you.face, sub: did };
-  let rows = [];
-  if (!by) {
-    const mine = scMySongs(album);
-    if (mine.length) {
-      const list = await scTracks(album, 2000);
-      const pos = new Map((list || []).map(t => [t.title, t.pos]));
-      rows = mine.map(s => ({ n: pos.get(s.title) || '·', title: s.title, rating: s.rating }))
-        .sort((a, b) => (+a.n || 99) - (+b.n || 99));
-    }
-  }
-  return { kind: 'album', image: album.image, title: album.album, artist: album.artist, year: album.year, who,
-    rating: +review.rating || 0, avg: +album.rating || 0, text: review.text || '', rows, rowsLabel: 'Song reviews' };
-}
-// the album as it stands: the overall score and its top songs
 const scKo = n => n >= 1e4 ? (n / 1e4).toFixed(n < 1e5 ? 1 : 0).replace(/\.0$/, '') + '만' : Math.round(n).toLocaleString('ko-KR');
-async function scAlbumSpec(album) {
+const scK = n => window.sdLang && sdLang.get() === 'ko' ? scKo(n) : n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n || 0);
+function scYou() { const P = window.PROFILE || {}; return { name: P.handle || 'you', face: P.pic || (typeof feedFace === 'function' ? feedFace('you') : '') }; }
+// the album as it stands: the overall score
+function scAlbumSpec(album) {
   const T = (window.sdT || ((k, e) => e != null ? e : k));
-  const list = await scTracks(album, 2500);
-  const agg = typeof songsFor === 'function' ? songsFor(album) : [];
-  const rows = (list || []).slice().sort((a, b) => (b.rank || 0) - (a.rank || 0)).slice(0, 5)
-    .map(t => ({ n: t.pos, title: t.title, rating: (agg[t.n] || {}).rating || 4 }));
-  const you = scYou();
-  return { kind: 'album', image: album.image, title: album.album, artist: album.artist, year: album.year,
-    who: { name: you.name, face: you.face, sub: T('shared an album') }, rating: 0, avg: +album.rating || 0,
-    avgLine: album.reviewCount ? ((window.sdLang && sdLang.get() === 'ko') ? '평가 ' + scKo(album.reviewCount) + '개' : scK(album.reviewCount) + ' ratings') : T('community'), rows, rowsLabel: 'Top songs' };
+  return { kind: 'album', image: album.image, title: album.album, artist: album.artist, year: album.year, who: scYou(),
+    rating: 0, avg: +album.rating || 0, count: album.reviewCount ? scK(album.reviewCount) : '', countLabel: T('ratings', 'ratings') };
+}
+// a review: yours, or someone else's (`by`)
+function scReviewSpec(album, review) {
+  return Object.assign(scAlbumSpec(album), { rating: +review.rating || 0, by: review.by || '', text: review.text || '' });
 }
 // an artist: the average of their albums, several of them listed
 function scArtistSpec(name, image) {
   const T = (window.sdT || ((k, e) => e != null ? e : k));
-  const albs = (window.ARCHIVE || []).filter(a => a.artist === name);
-  const rated = albs.filter(a => +a.rating > 0);
-  const avg = rated.length ? rated.reduce((s, a) => s + +a.rating, 0) / rated.length : 0;
-  const you = scYou();
-  return { kind: 'artist', image, title: name, who: { name: you.name, face: you.face, sub: T('shared an artist') },
-    rating: 0, avg, avgLine: (window.sdLang && sdLang.get() === 'ko') ? '앨범 ' + albs.length + '개' : albs.length + ' album' + (albs.length === 1 ? '' : 's'),
+  const albs = (window.ARCHIVE || []).filter(a => a.artist === name), rated = albs.filter(a => +a.rating > 0);
+  return { kind: 'artist', image, title: name, who: scYou(), rating: 0,
+    avg: rated.length ? rated.reduce((s, a) => s + +a.rating, 0) / rated.length : 0,
+    count: albs.length ? String(albs.length) : '', countLabel: T('albums', albs.length === 1 ? 'album' : 'albums'),
     rows: albs.slice().sort((a, b) => (b.reviewCount || 0) - (a.reviewCount || 0)).slice(0, 5)
-      .map(a => ({ title: a.album, sub: String(a.year || ''), rating: +a.rating || 0, image: a.image })), rowsLabel: 'Albums' };
+      .map(a => ({ title: a.album, sub: String(a.year || ''), rating: +a.rating || 0, image: a.image })) };
 }

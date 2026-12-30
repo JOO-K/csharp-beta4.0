@@ -27,7 +27,7 @@
 
   const KO = {
     // navigation + header
-    'Home': '홈', 'Search': '검색', 'Trending': '트렌딩', 'Profile': '프로필', 'Messages': '메시지',
+    'Home': '홈', 'Search': '검색', 'Trending': '트렌딩', 'Swipe': '스와이프', 'Profile': '프로필', 'Messages': '메시지',
     'Settings': '설정', 'Patch notes': '업데이트 노트', 'Back': '뒤로', 'back 2 top': '맨 위로',
     'Write a review': '리뷰 쓰기', 'Coming soon': '준비 중', 'Close': '닫기', 'Cancel': '취소',
     // home feed
@@ -92,7 +92,7 @@
     // stories
     'Add to your story': '스토리에 추가', 'Add': '추가', 'Search albums and artists': '앨범, 아티스트 검색',
     'Your reviews (picker)': '내 리뷰', 'Average': '평균', 'community': '커뮤니티', 'avg of albums': '앨범 평균',
-    'Post to story': '스토리에 올리기', 'Repost to story': '내 스토리에 리포스트', 'Song reviews': '곡 평가',
+    'Post to story': '스토리에 올리기', 'Repost to story': '내 스토리에 리포스트', 'Song reviews': '곡 평가', 'My rating': '내 평점', 'albums': '앨범',
     'Story preview': '미리보기', 'Read full review': '리뷰 전체 보기', 'Loading songs…': '곡 불러오는 중…',
     'Repost to your story': '내 스토리에 리포스트', 'Add to story': '스토리에 추가', 'Delete': '삭제',
     'Added to your story': '스토리에 추가했어요', 'Reposted to your story': '스토리에 리포스트했어요',
@@ -101,7 +101,7 @@
     'Swipe, Lyrics and Player stay dark': '스와이프, 가사, 플레이어는 다크 모드로 유지돼요',
     'Language': '언어', 'Reviews stay in the language they were written in': '리뷰는 작성된 언어 그대로 보여요',
     // share
-    'Send to': '보낼 친구', 'Instagram': '인스타그램', 'Tumblr': '텀블러', 'Save image': '이미지 저장',
+    'Send to': '보낼 친구', 'Instagram': '인스타그램', 'Text message': '문자 메시지', 'Tumblr': '텀블러', 'Save image': '이미지 저장', 'Save video': '동영상 저장',
     'Add a message…': '메시지 추가…', 'Added to your story.': '스토리에 추가했어요.',
     'Reposted to your story.': '스토리에 리포스트했어요.', 'Saved.': '저장했어요.', 'Building your card…': '카드 만드는 중…',
     // the Live tab

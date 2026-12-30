@@ -77,8 +77,6 @@ html.sd-light .sd-sp-x { color: var(--sdl-ink); }
 html.sd-light .sd-sp .sd-share-dm-face { color: var(--sdl-ink); }
 html.sd-light .sd-sp .sd-share-dm-go input { background: var(--sdl-field); color: var(--sdl-ink); }
 html.sd-light .sd-sp-app { color: var(--sdl-ink); }
-html.sd-light .sd-sp-appic { background: rgba(26,18,8,.08); }
-html.sd-light .sd-sp-app[data-app="save"] .sd-sp-appic { background: #e8a83c; color: #1a1208; }
 html.sd-light .sd-sp .sd-share-preview canvas { box-shadow: 0 14px 34px rgba(26,18,8,.28); }
 html.sd-light .sd-sp .sd-share-note { background: #1a1208; color: #e4ddd0; }
 
@@ -151,7 +149,6 @@ html.sd-light .sd-dm-face .sd-dm-av { box-shadow: 0 0 0 2px var(--sdl-bg), 0 0 0
 html.sd-light .sd-share-dm-story .sd-share-dm-av { box-shadow: 0 0 0 2px var(--sd-sheet, #e4ddd0), 0 0 0 3.5px #1e90ff; }
 html.sd-light .sd-share-dm-story .sd-share-dm-av b,
 html.sd-light .sd-share-dm-av i { background: #1e90ff; color: #fff; }
-html.sd-light .sd-sp-app[data-app="save"] .sd-sp-appic { background: #1e90ff; color: #fff; }
 html.sd-light .sd-dm-corner.on { color: #1e90ff; }
 /* ── Recent activity (12-03) ── */
 html.sd-light .sd-dm-activity .sd-dm-hd { border-bottom-color: var(--sdl-line); }

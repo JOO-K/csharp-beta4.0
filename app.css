@@ -7210,7 +7210,6 @@ body.sd-return .s-home-v3--review .v3-body { animation: rvpIn .34s ease-out back
 .plp-toprow { display: flex; align-items: center; justify-content: space-between; }
 .plp-topbtns { display: inline-flex; align-items: center; gap: 8px; }
 .prof-sec-hd--row { display: flex; align-items: center; justify-content: space-between; }
-.prof-sec-hd--row .sd-share-btn { color: var(--pf-fg2); }
 
 /* Card + buttons, and nothing else: the sheet is a column, the card takes
    every pixel the buttons leave, the buttons sit on the bottom edge. */
@@ -14195,10 +14194,10 @@ html.sd-reduce-motion *, html.sd-reduce-motion *::before, html.sd-reduce-motion 
 
 
 /* POSTS SINCE HOME (csharpdeveloper 11-09, sdPostBump in app.js): a superscript
-   on the Reviews (quill) icon in the accent colour, counting posts made since you were last
+   on the Home icon in the accent colour, counting posts made since you were last
    home. The number is a CSS counter fed from <html>'s --sd-posts. */
-html.sd-has-posts .v3-nav-item[title="Reviews"] { position: relative; }
-html.sd-has-posts .v3-nav-item[title="Reviews"]::after {
+html.sd-has-posts .v3-nav-item[title="Home"] { position: relative; }
+html.sd-has-posts .v3-nav-item[title="Home"]::after {
   counter-reset: sdposts var(--sd-posts);
   content: counter(sdposts);
   position: absolute; left: 50%; top: 50%; margin: -17px 0 0 9px;
@@ -14226,6 +14225,26 @@ html.sd-reduce-motion .v3-nav-item.sd-post-pop::after { animation: none; }
    width) so the icons and the bubble grow with the pill; the scale comes after
    the centring translate so it stays centred. */
 .v3-bottom-nav { transform: translateX(-50%) scale(1.1); transform-origin: 50% 100%; }
+
+/* LARGE, THEN SMALL AS YOU SCROLL (csharp-beta, Eric 12-30: "i like instagram's nav bar where
+   its large and then when u scroll it gets smaller"). Everything above is the SMALL state
+   (.is-mini: scrolling down, and always on Swipe; sdNavSize, app.js). Large = 15px more to the
+   left, right and bottom (13.6 × the 1.1 above); the top edge never moves, so nothing over the
+   bar has to. The nav's own box doesn't change either: the glass spreads past it and the row of
+   icons is scaled into the middle of that, so sdNavBubble's measurements hold in both states. */
+.v3-bottom-nav { --ng: 13.6px; --nt: .34s cubic-bezier(.3, 1.1, .4, 1); }
+.v3-nav-glass { inset: 0 calc(var(--ng) * -1) calc(var(--ng) * -1); transition: inset var(--nt), border-radius .26s cubic-bezier(.22, 1, .36, 1); }
+.v3-nav-items { transform: translateY(calc(var(--ng) / 2)) scale(1.097); transition: transform var(--nt); }
+.v3-nav-item > svg, .v3-nav-add { scale: 1.1; }
+.v3-nav-item > svg { transition: transform .18s, scale var(--nt); }
+.v3-nav-add { transition: background-color .25s ease, color .25s ease, scale var(--nt); }
+.v3-nav-bubble { height: 43px; margin-top: -21.5px; transition: transform .42s cubic-bezier(.3, 1.25, .45, 1), opacity .2s ease, height var(--nt), margin-top var(--nt); }
+.v3-bottom-nav.is-mini .v3-nav-glass { inset: 0; }
+.v3-bottom-nav.is-mini .v3-nav-items { transform: none; }
+.v3-bottom-nav.is-mini :is(.v3-nav-item > svg, .v3-nav-add) { scale: 1; }
+.v3-bottom-nav.is-mini .v3-nav-bubble { height: 38px; margin-top: -19px; }
+.v3-bottom-nav.no-size-anim :is(.v3-nav-glass, .v3-nav-items, .v3-nav-item > svg, .v3-nav-add, .v3-nav-bubble) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .v3-nav-glass, .v3-nav-items, .v3-nav-item > svg, .v3-nav-add, .v3-nav-bubble { transition: none; } }
 
 /* ── Album page: 5 reviews + "Show all reviews", the all-reviews page, and the
    More by / More like this rails (csharpdeveloper, Eric 2026-11-13; app.js
@@ -15078,6 +15097,11 @@ svg .sd-dot-s { font-family: 'DM Sans', sans-serif; }
 }
 .prof-tabhd > span:first-child::before, .prof-tabhd > span:first-child::after { content: none; }
 .prof-sec-hd.prof-tabhd > :not(span:first-child) { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
+/* the profile's Share = Swipe's (.ds-rbtn.ds-orbit svg, doomscroll.css): same size, no bubble, soft shadow (csharp-beta, Eric 12-30) */
+.prof-sec-hd.prof-tabhd > .sd-share-btn { right: -3px; width: 44px; height: 44px; border: 0; background: none; color: var(--pf-fg, #fff); }
+.prof-tabhd > .sd-share-btn svg { width: 34.5px; height: 34.5px; padding: 2px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.45)); transition: transform .15s; }
+html.sd-bigphone .prof-tabhd > .sd-share-btn svg { width: 31.5px; height: 31.5px; }
+.prof-tabhd > .sd-share-btn:active svg { transform: scale(.9); }
 /* Titles: bigger (12-15), and in a coloured theme its own deep/bright shade (--pf-title). */
 .prof-tabhd > span:first-child { font-size: 13px; font-weight: 500; color: var(--pf-title, var(--pf-fg2)); }
 /* Favourite artists on the profile: 4.5 bubbles in view, the rail running off the

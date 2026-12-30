@@ -3824,7 +3824,7 @@ window.rvpBack = function () {
   const body = document.querySelector('.s-rvp .v3-body');
   rvpSlideOut(body, () => {
     document.body.classList.add('sd-return');
-    goBack('wall');
+    goBack('home');
     setTimeout(() => document.body.classList.remove('sd-return'), 600);
     // Back to the same spot you opened the review from (rvpOpenFrom).
     const from = window._rvpFrom; window._rvpFrom = null;
@@ -9152,8 +9152,8 @@ function renderThumbs() {
 const NAV_PAGES = [
   { id: 'auth',       label: 'Auth / Login'  },
   { id: 'onboarding', label: 'Onboarding'    },
-  { id: 'home',       label: 'Reviews Feed'  },
-  { id: 'wall',       label: 'Home (Trending)' },
+  { id: 'home',       label: 'Home (Reviews)' },
+  { id: 'wall',       label: 'Swipe' },
   { id: 'search',     label: 'Search',        flow: true },
   { id: 'album',      label: 'Album Page',    flow: true },
   { id: 'artist',     label: 'Artist Page',   flow: true },
@@ -9754,7 +9754,7 @@ function sdPostBump() {
   const h = document.documentElement;
   h.style.setProperty('--sd-posts', String(window._sdPosts));
   h.classList.add('sd-has-posts');
-  document.querySelectorAll('.v3-nav-item[title="Reviews"]').forEach(b => {
+  document.querySelectorAll('.v3-nav-item[title="Home"]').forEach(b => {
     b.classList.remove('sd-post-pop'); void b.offsetWidth; b.classList.add('sd-post-pop');
   });
 }
@@ -16460,8 +16460,8 @@ function sdIntroFly(cover) {
     fly.remove();
   };
 }
-/* csharp-beta (Eric, 2026-12-26): the app lands on TRENDING, not the review
-   feed. sdDoomUnlock runs inside the tap: Swipe opens ~3s later, after the
+/* csharp-beta (Eric, 2026-12-26, kept 12-30): the app opens on SWIPE, the third
+   page; Home, the first, is the review feed. sdDoomUnlock runs inside the tap: Swipe opens ~3s later, after the
    intro, and iOS only lets a preview start if the tap unlocked the audio. */
 window.sdLandHome = function () {
   if (typeof window.sdDoomUnlock === 'function') window.sdDoomUnlock();
@@ -17060,6 +17060,36 @@ function sdLyricHl(html) {
    Runs on any DOM insertion (a MutationObserver, once per frame) and from
    openSearch / closeSearch. */
 let SD_NAV_X = null, _sdNavRaf = 0;
+/* LARGE / SMALL (csharp-beta, Eric 12-30; the look is app.css, LARGE, THEN SMALL). Down = small,
+   back up a little or at the top = large, like Instagram. Swipe's nav is [data-mini]: always
+   small. Any page-sized scroller in the screen counts (the body, search, a full list), rows and
+   sheets don't. SD_NAV_MINI = the size last shown, so a new screen's nav starts there and eases. */
+let SD_NAV_MINI = false;
+function sdNavSize(nav, mini) {
+  mini = mini || nav.hasAttribute('data-mini');
+  SD_NAV_MINI = mini; nav.classList.toggle('is-mini', mini);
+}
+function sdNavSizeMount(nav) {
+  const want = nav.classList.contains('is-mini');
+  if (want === SD_NAV_MINI) return;
+  nav.classList.add('no-size-anim'); nav.classList.toggle('is-mini', SD_NAV_MINI);
+  void nav.offsetWidth;
+  nav.classList.remove('no-size-anim');
+  setTimeout(() => {                                  // the screens' crossfade first, as the bubble does
+    const body = !want && nav.parentElement && nav.parentElement.querySelector('.v3-body');
+    if (nav.isConnected) sdNavSize(nav, want || !!(body && body.scrollTop > 60));   // redrawn where you were: stays small
+  }, 130);
+}
+document.addEventListener('scroll', e => {
+  const el = e.target, scr = el.closest && el.closest('.app-screen'), nav = scr && scr.querySelector('.v3-bottom-nav');
+  if (!nav || nav.hasAttribute('data-mini') || el.clientHeight < scr.clientHeight * .6) return;
+  const y = Math.max(0, Math.min(el.scrollTop, el.scrollHeight - el.clientHeight));   // iOS's bounce past either end isn't a scroll
+  const d = y - (el._navY || 0); el._navY = y;
+  if (!d && y > 30) return;
+  el._navD = Math.sign(d) === Math.sign(el._navD || 0) ? el._navD + d : d;            // how far this way so far
+  const mini = y <= 30 ? false : el._navD > 12 ? true : el._navD < -30 ? false : SD_NAV_MINI;
+  if (mini !== nav.classList.contains('is-mini')) sdNavSize(nav, mini);
+}, { capture: true, passive: true });
 function sdNavBubble(nav) {
   const row = nav.querySelector('.v3-nav-items'), bub = row && row.querySelector('.v3-nav-bubble');
   if (!bub || !row.offsetWidth) return;
@@ -17082,7 +17112,7 @@ function sdNavBubble(nav) {
      sits on the + and `.is-quick` turns the + into three bouncing dots. */
   const quick = !!window.SD_QUICK;
   nav.classList.toggle('is-quick', quick);
-  const TAB_TITLE = { home: 'Reviews', search: 'Search', wall: 'Home', profile: 'Profile' }   /* csharp-beta: Trending is Home */;
+  const TAB_TITLE = { home: 'Home', search: 'Search', wall: 'Swipe', profile: 'Profile' };
   const own = TAB_TITLE[window.SD_TAB] && row.querySelector(`.v3-nav-item[title="${TAB_TITLE[window.SD_TAB]}"]`);
   const item = (quick && row.querySelector('.v3-nav-item--add')) || own || row.querySelector('.v3-nav-item.active');
   if (!item) { bub.classList.remove('is-on'); return; }
@@ -17090,6 +17120,7 @@ function sdNavBubble(nav) {
   const frac = x / row.offsetWidth;
   if (!nav._sdBub) {                                  // just mounted: start where the last one was
     nav._sdBub = true;
+    sdNavSizeMount(nav);
     bub.classList.add('no-anim');
     bub.style.transform = `translateX(${(SD_NAV_X == null ? frac : SD_NAV_X) * row.offsetWidth}px)`;
     bub.classList.add('is-on');

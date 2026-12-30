@@ -540,10 +540,9 @@
           <button class="ds-genbtn" aria-haspopup="dialog" onclick="event.stopPropagation(); sdDoomGenreSheet()">${btnInner(false)}</button>
         </div>
         <div class="ds-topr">
-          <!-- SEARCH sits here (csharp-beta, Eric 12-26); the Left / Right switch
-               that did moved into the picker's Popular tab. -->
+          <!-- ONE SPOT (Eric 12-30): Messages, which turns into Search while the
+               picker is open (.is-find, paintModeBtns). -->
           <button class="ds-findbtn" aria-label="Search artists, songs and albums" onclick="event.stopPropagation(); sdDoomFind()">${ICO.find}</button>
-          <!-- MESSAGES, right of it (Eric 12-26): the header's paper plane, no bubble. -->
           <button class="ds-findbtn ds-dmbtn" aria-label="Messages" onclick="event.stopPropagation(); sdDoomDms(this)">${ICO.plane}</button>
         </div>
       </div>
@@ -1077,7 +1076,7 @@
       a.crossOrigin = 'anonymous';           // needed for the GainNode route (see the header)
       a.setAttribute('playsinline', '');
       a.addEventListener('ended', () => nextSong());
-      a.addEventListener('playing', () => paintPlaying(true));
+      a.addEventListener('playing', () => { if (!DS.held) paintPlaying(true); });   // held: only the silent unlock clip
       a.addEventListener('pause', () => paintPlaying(false));
       DS.audio = a;
     }
@@ -1314,6 +1313,10 @@
     if (li) li.classList.add('on');
   }
 
+  /* SWIPE STARTS PAUSED (csharp-beta, Eric 12-30). DS.held: set by a plain open
+     (sdDoomOpen), it loads each album's song without starting it, however far you
+     swipe. The first play lets go of it (the CD, a song), and from then on
+     swiping plays as before. Opened to hear something (goWall) = never held. */
   function playTrack(i, n, startAt, songId) {
     const a = DS.list[i], card = cardAt(i);
     if (!a || !card) return;
@@ -1334,7 +1337,7 @@
       lvReset();                                    // the level line starts over with each song
       if (startAt > 0) el.addEventListener('loadedmetadata', () => { try { el.currentTime = startAt; } catch (e) {} }, { once: true });
       applyVolume();
-      el.play().catch(() => {});
+      if (!DS.held) el.play().catch(() => {});
     });
   }
 
@@ -1348,7 +1351,7 @@
        same disc, no spin-in, the song resumes where it paused (12-10) */
     if (fromPromo && i === DS.lastAlbum && DS.audio && DS.track >= 0) {
       DS.active = i; cullBgs(DS.scroller, '.ds-bg', i); placeFixCd(); promoVeil();
-      DS.audio.play().catch(() => {}); paintPlaying(true);
+      if (!DS.held) { DS.audio.play().catch(() => {}); paintPlaying(true); }
       return;
     }
     DS.lastAlbum = i;
@@ -1545,6 +1548,8 @@
     if (!host) return;
     window.sdDoomClose();
     if (!resume) window.sdFresh.reset('ds');            // a new open deals a new order
+    if (!resume) DS.held = !DS.toHear;                  // starts paused (playTrack); Back keeps it as you left it
+    DS.toHear = false;
     // Unlock audio INSIDE this tap, or iOS refuses the play() that comes later.
     const el = audio();
     wakeVolume();
@@ -1579,6 +1584,7 @@
       const i = +li.closest('.ds-card').dataset.i;
       if (i !== DS.active) return;
       e.stopPropagation(); haptic();
+      DS.held = false;
       playTrack(i, +li.dataset.n);
     });
     wireScrub(root.querySelector('.ds-scrub'));
@@ -1864,6 +1870,7 @@
     DS.disco = { name, list };
     DS.mode = 'disco';
     DS.wantSong = kind === 'song' ? (+row.dataset.sid || 0) : 0;   // a song: it plays first on its album
+    if (kind === 'song') DS.held = false;
     closePick(true);
     if (DS.audio) DS.audio.pause();
     deal();
@@ -1890,6 +1897,7 @@
   function paintModeBtns() {
     const b = DS.root && DS.root.querySelector('.ds-genbtn'); if (!b) return;
     const open = pickOpen();
+    DS.root.querySelector('.ds-topr').classList.toggle('is-find', open);
     if (!open && b.querySelector('.ds-hello')) return;      // still saying Spindeck: it paints the name itself
     b.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
     b.setAttribute('aria-label', open ? 'Close' : genreLabel() + '. Change');
@@ -2154,11 +2162,11 @@
     deal();
   }
   window.sdDoomGenreSheet = function () { if (!DS.root) return; haptic(); pickOpen() ? closePick() : openPick(); };
-  // the magnifier, upper right: straight to search; again puts it away
+  // the magnifier, upper right while the picker is open: search; again = back to the choices
   window.sdDoomFind = function () {
     if (!DS.root) return;
     haptic();
-    if (pickOpen() && PK.find) { closePick(); return; }
+    if (pickOpen() && PK.find) { ++SQ_TOK; clearTimeout(SQ_T); PK.find = false; pickEl().querySelector('.pk-search input').blur(); dealPick(); return; }
     if (!pickOpen()) openPick();
     if (!pickOpen()) return;
     PK.find = true; PK.mk = false; dealPick();
@@ -2263,7 +2271,7 @@
     // an album pressed on the map: it plays, the nearest to it follow, and the feed is called Algo
     algo() {
       if (!DS.root) { DS.pick = null; DS.mode = 'foryou'; goWall(); return; }
-      closePick(true);
+      closePick(true); DS.held = false;
       DS.pick = { tab: 'Algo', w: 'Algo', sub: '', list: null, map: true }; DS.mode = 'pick';
       if (DS.audio) DS.audio.pause();
       mapGiven(); wakeVolume(); deal();
@@ -2277,6 +2285,7 @@
     },
     go(i, tries) {
       if (!DS.root) { if (!tries) goWall(); if ((tries || 0) < 40) setTimeout(() => window.sdDoomMap.go(i, (tries || 0) + 1), 60); return; }
+      DS.held = false;
       if (!onMap()) { DS.mode = 'foryou'; deal(); }
       const j = DS.list.indexOf(DS.given[i]); if (j < 0) return;
       if (j >= DS.shown) appendBatch(j + 2 - DS.shown);
@@ -2361,6 +2370,7 @@
     const el = audio();
     haptic();
     wakeVolume();
+    DS.held = false;
     if (!el.src || DS.track < 0) { playTrack(i); return; }
     if (el.paused) el.play().catch(() => {}); else el.pause();
   };
@@ -2644,12 +2654,12 @@
     goWall();
   };
   function goWall() {
-    DS.resuming = true;
+    DS.resuming = DS.toHear = true;
     const visible = () => [...document.querySelectorAll('.s-wall2')].find(e => e.offsetParent !== null);
     if (!visible() && typeof sdNavTab === 'function') sdNavTab('wall');
     const go = tries => {
       const scr = visible();
-      if (!scr) { if (tries < 40) { setTimeout(() => go(tries + 1), 60); return; } DS.resuming = false; DS.lead = null; return; }
+      if (!scr) { if (tries < 40) { setTimeout(() => go(tries + 1), 60); return; } DS.resuming = DS.toHear = false; DS.lead = null; return; }
       DS.resuming = false;
       window.sdDoomOpen(scr);
     };

@@ -2541,7 +2541,7 @@ function profileHtml(light) {
         ${appHeader()}
         <div class="v3-body">
           <div class="prof2-scroll">
-            ${window.PROFILE_GUEST ? `<button class="plp-back-pill" onclick="goBack('wall')" title="Back"></button>` : ''}
+            ${window.PROFILE_GUEST ? `<button class="plp-back-pill" onclick="goBack('home')" title="Back"></button>` : ''}
 
             ${profHeadHtml(P)}
 
@@ -3793,7 +3793,7 @@ function notificationsHtml(light) {
         <div class="v3-body">
           <div class="ntf-scroll">
             <div class="ntf-top">
-              <button class="plp-back-pill" onclick="goBack('wall')" title="Back">
+              <button class="plp-back-pill" onclick="goBack('home')" title="Back">
                 <span class="v3-ring plp-ring"><span class="v3-ring-spin">${'<i class="v3-ring-dot"></i>'.repeat(6)}</span></span>
               </button>
               <div class="ntf-top-r">
@@ -4295,7 +4295,7 @@ function bottomNav(active = 'home') {
      history (docked bar 08-20 → 09-03, the scoop, the pet, the shop bag) is
      in c-sharp/screens.js. */
   return `
-          <nav class="v3-bottom-nav">
+          <nav class="v3-bottom-nav${active === 'wall' ? ' is-mini' : ''}"${active === 'wall' ? ' data-mini' : ''}>
             <div class="v3-nav-glass" aria-hidden="true"></div>
             <!-- BACK 2 TOP (Eric, 2026-09-24): once the page has scrolled, a small
                  tab rises out of the pill's top edge — where the hump used to be —
@@ -4304,18 +4304,18 @@ function bottomNav(active = 'home') {
             <button class="v3-nav-top" type="button" onclick="sdBackToTop(this, event)">back 2 top</button>
             <div class="v3-nav-items">
               <span class="v3-nav-bubble" aria-hidden="true"></span>
-              <!-- csharp-beta (Eric, 2026-12-26): TRENDING IS HOME. The logo (SD_MARK,
-                   app.js; typed out here, this file loads first) opens
-                   'wall' (Trending / Swipe); the review feed ('home', id unchanged)
-                   sits in Trending's old slot under a quill. -->
-              <button class="v3-nav-item${on('wall')}" onclick="sdNavTab('wall')" title="Home"><svg viewBox="-12 -12 245 245" fill="currentColor" stroke="currentColor" stroke-width="4"><path fill-rule="evenodd" d="M110.5 221A110.5 110.5 0 1 1 221 110.5V198.5A22.5 22.5 0 0 1 198.5 221ZM16.9 110.5a93.6 93.6 0 1 0 187.2 0a93.6 93.6 0 1 0 -187.2 0ZM179.27 194.67a15.4 15.4 0 1 0 30.8 0a15.4 15.4 0 1 0 -30.8 0ZM96.7 110.5a13.8 13.8 0 1 0 27.6 0a13.8 13.8 0 1 0 -27.6 0Z"/></svg></button>
+              <!-- csharp-beta (Eric, 2026-12-30): the house is the review feed again
+                   ('home'); Swipe ('wall') is the third page, right of the +, under
+                   the logo (SD_MARK, app.js; typed out here, this file loads first).
+                   The app still OPENS on Swipe (sdLandHome). -->
+              <button class="v3-nav-item${on('home')}" onclick="sdNavTab('home')" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg></button>
               <button class="v3-nav-item" onclick="event.stopPropagation(); openSearch(this)" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
               <!-- 0.11 (Eric, 2026-09-28): the + in the MIDDLE writes a review. It opens
                    the search in review mode (albums only; an artist or a song
                    brings up the album) and the pick opens the log sheet. No
                    backticks in here: template literal. -->
               <button class="v3-nav-item v3-nav-item--add" onclick="openReviewSearch(this, event)" title="Write a review" aria-label="Write a review"><span class="v3-nav-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="v3-nav-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></button>
-              <button class="v3-nav-item${on('home')}" onclick="sdNavTab('home')" title="Reviews"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/></svg></button>
+              <button class="v3-nav-item${on('wall')}" onclick="sdNavTab('wall')" title="Swipe"><svg viewBox="-12 -12 245 245" fill="currentColor" stroke="currentColor" stroke-width="4"><path fill-rule="evenodd" d="M110.5 221A110.5 110.5 0 1 1 221 110.5V198.5A22.5 22.5 0 0 1 198.5 221ZM16.9 110.5a93.6 93.6 0 1 0 187.2 0a93.6 93.6 0 1 0 -187.2 0ZM179.27 194.67a15.4 15.4 0 1 0 30.8 0a15.4 15.4 0 1 0 -30.8 0ZM96.7 110.5a13.8 13.8 0 1 0 27.6 0a13.8 13.8 0 1 0 -27.6 0Z"/></svg></button>
               <button class="v3-nav-item${on('profile')}" onclick="sdNavTab('profile')" title="Profile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
             </div>
             <!-- The CD console. WARNING: it lives INSIDE the nav, not beside it.

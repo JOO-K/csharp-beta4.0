@@ -195,3 +195,34 @@ h2 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--faint); co
 #how p.on { color: var(--ink); }
 #how p b { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { #corner { display: none; } }
+
+/* bars: the cloud's numbers as charts (paintBars), in the room left of the phone. One gold: each chart is one measure */
+.bars #cloud, .bars #names, .bars #picks, .bars #trail, .bars #tags, .bars #corner, .bars #key, .bars .cloud-only { display: none; }
+#bars { position: fixed; left: var(--side); top: 0; right: calc(var(--deck, 0px) + 40px); bottom: var(--dock); padding: 22px 12px 22px 30px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; font-size: clamp(13.5px, min(1.45vh, .9vw), 22px); }
+#bars header:empty { display: none; }
+#bars header { margin-bottom: 1.6em; }
+#bars .up { color: var(--dim); font-size: 1em; font-weight: 500; }
+#bars .up::before { content: '\2039'; margin-right: .4em; }
+#bars .up:hover { color: var(--gold); }
+#bars h2 { margin: .1em 0 0; font-size: 1.9em; font-weight: 700; letter-spacing: -.4px; line-height: 1.2; color: var(--ink); }
+#bars .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(24em, 40%)), 1fr)); gap: 2.6em 3.4em; }
+#bars section { margin: 0; min-width: 0; }
+#bars h3 { margin: 0 0 .7em; font-size: 1.25em; font-weight: 700; letter-spacing: -.2px; line-height: 1.25; }
+#bars h3 small { margin-left: .7em; font-size: .74em; font-weight: 400; letter-spacing: 0; color: var(--dim); }
+#bars p { margin: 0; color: var(--dim); }
+#bars .bar { display: grid; grid-template-columns: 9em 1fr 4.6em; gap: .8em; align-items: center; width: 100%; height: 2.05em; text-align: left; }
+#bars .bar .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bars .bar .v { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#bars .t { display: block; height: .95em; }
+#bars .t i { display: block; height: 100%; background: var(--gold); border-radius: 0 4px 4px 0; }
+#bars button.bar:hover .l { color: var(--gold); }
+#bars [data-i]:hover .t i { background: #f4bd5c; }
+#bars .pair { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 1.1em; }
+#bars .half .l { display: block; margin-bottom: .35em; }
+#bars .half b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#bars .half.r { text-align: right; }
+#bars .half.r .t { padding-left: 3px; border-left: 1px solid #8a857c; }
+#bars .half.l .t { padding-right: 3px; }
+.bars.info-left #info { display: none; }
+#bars .half.l .t i { margin-left: auto; border-radius: 4px 0 0 4px; }
+@media (max-width: 760px) { #bars { top: 45vh; right: 0; padding: 16px; } .bars #info { display: none; } }

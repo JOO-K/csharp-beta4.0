@@ -859,9 +859,11 @@ html.sd-reduce-motion .ds-pick, html.sd-reduce-motion .ds-pick .tf-fold, html.sd
 
 /* SEARCH, upper right (csharp-beta, Eric 2026-12-26) */
 .ds-findbtn { width: 50px; height: 50px; margin: -7px -11px -7px 0; padding: 11.5px; border: 0; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-/* Search, then Messages: same size, no bubble; unread = the header's red count */
-.ds-topr { gap: 0; }
-.ds-findbtn:not(.ds-dmbtn) { margin-right: -12px; }   /* 11px between the two icons (was 18) */
+/* Messages and Search share the one spot; the picker being open (.is-find) swaps them (Eric 12-30). Unread = the header's red count */
+.ds-topr { display: grid; }
+.ds-topr .ds-findbtn { grid-area: 1 / 1; transition: opacity .25s ease, transform .3s cubic-bezier(.2,.7,.2,1), visibility 0s; }
+.ds-topr:not(.is-find) .ds-findbtn:not(.ds-dmbtn), .ds-topr.is-find .ds-dmbtn { opacity: 0; visibility: hidden; transform: scale(.6); transition-delay: 0s, 0s, .25s; }
+html.sd-reduce-motion .ds-topr .ds-findbtn { transition: none; }
 .ds-dmbtn { position: relative; }
 .ds-dmbtn::after {
   content: var(--sd-dm-n, ""); position: absolute; top: 6px; right: 5px; display: none;

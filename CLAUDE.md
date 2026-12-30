@@ -10,12 +10,14 @@
 > The csharpdeveloper header below is inherited; its notes are still accurate
 > apart from the folder, the prefix and "no history".
 >
-> **TRENDING IS HOME (2026-12-26)** — nav: house = `wall` (Trending / Swipe),
-> Search, +, quill = `home` (the review feed, title "Reviews"), Profile. Screen
-> ids did NOT change, so in code `home` still means the review feed (and the
-> shell album / artist pages open in). Login / onboarding land on `wall` via
-> `sdLandHome` (app.js); Back with nothing recorded falls back to `wall`. The
-> posts-since badge sits on the quill.
+> **NAV (2026-12-30; replaces 12-26's "Trending is Home")** — house = `home` (the
+> review feed), Search, +, the logo = `wall` (Swipe, title "Swipe"), Profile. The app
+> still OPENS on Swipe: login / onboarding land on `wall` via `sdLandHome` (app.js).
+> Back with nothing recorded falls back to `home`. The posts-since badge sits on the house.
+> **NAV SIZE (2026-12-30)** — large by default, small (`.is-mini`, the old size) while scrolling down
+> and always on Swipe (`data-mini`). `sdNavSize` in app.js, "LARGE, THEN SMALL" in app.css.
+> **SWIPE STARTS PAUSED (2026-12-30)** — `DS.held` (note over `playTrack`, doomscroll.js):
+> a plain open loads songs without playing them until the first press on the CD or a song.
 >
 > **SWIPE'S FEED PICKER (2026-12-26)** — ported from the website's Discover.
 > "Popular (caret)" top left opens Popular / Vibe / Genre / Decade + search over the
@@ -31,7 +33,7 @@
 > shown faintly crossing: `sideGhost`) and Artist promos (`.pk-extra`). All are
 > plain words that light up when on: no switches, no bubbles. Off by default. Read its header before touching it
 > (portrait layout, iPhone blur fallback, its own copy of raindrop-fx, TIERS =
-> steps down when slow). Search = the magnifier upper right (`sdDoomFind`). The
+> steps down when slow). Search = the magnifier upper right (`sdDoomFind`), only while the picker is open: it takes the Messages plane's spot (`.ds-topr.is-find`, 12-30). The
 > Popular tab lists Friends / Listen later; pressing the open tab again deals Popular (`MINE` in doomscroll.js: the
 > last two are our own data, in order, not shuffled).
 > images/rain/forest.jpg is someone else's photo: swap before anything public.
@@ -80,7 +82,8 @@
 > Deezer's playlists (algo-vibes.json, `node tools/build_algo_vibes.js`). TOO FEW ON THE MAP (`scope.wide`: under ENOUGH_G artists for a sub-genre, ENOUGH_ALL for a genre; Eric 12-29) = `dealWide`: up to half the real thing, the rest the NEAR_N artists nearest it (mood, shared fans, related genres, what this person plays), and the phone puts Deezer's own list for it between (`SD_MAP.real`). All 361 picks deal 40. Real Swipe unchanged: chart / playlist, shuffled.
 > MOODS (12-29, Eric: Yeezus read bright, Gesaffelstein calm): `algo-moods.txt` = ~900 artists by hand + ~140 records unlike the rest of their artist's (add a line there to correct one; it isn't measured from audio). `moodA` artist, `moodL` album; nobody rated = half sub-genre, half rated neighbours. A rated record ALONE+ away from its artist's others gets its own ball (italic name). Compass places are round a middle pulled toward neutral, not only relative to the genre. `moodF` is gone.
 > STARTING OUT (12-29, Eric: most people try it before importing; must feel good with nothing known, then get "more and more refined the more data points"): `fame(share)` in algo-core.js = popular picks lean on well known artists at first and let go as more is known. Check = hide most of a real library and give it back: picks close to the real taste rise 23% → 80% (Eric), 25% → 83% (Thomas) from 0 to 100 artists. Keep that rising after any change to the rule.
-> ALGO (12-29, Eric: choose albums in the bubbles to listen to): with a genre, sub-genre or vibe open, an album pressed plays on the phone and the feed there is called Algo; after it come the 39 nearest (`S.from`, `playFrom`, `dealFrom`; `sdDoomMap.algo`): mood, shared fans, taste, out of what's open. In a genre a press on a cover plays, on dots opens the ball (`seen`). Any pick or Popular ends it.
+> ALGO (12-29, Eric: choose albums in the bubbles to listen to): on the whole map or with a genre, sub-genre or vibe open, an album pressed plays on the phone (the view stays put) and the feed there is called Algo; after it come the 39 nearest (`S.from`, `playFrom`, `dealFrom`; `sdDoomMap.algo`): mood, shared fans, taste, out of what's open. A press on any album plays, cover or dot; a sub-genre's ball opens from its name or the empty space in it. Any pick or Popular ends it.
+> BARS (12-30, Eric: "turn this data cloud into a readable bar graph"): View > Cloud | Bars on the left (`S.bars`, `setBars`, `paintBars`, `#bars`), the same person and open genre counted: Genres (then sub-genres, then artists; press a bar to open it), Mood (`moodA`, under 4 / over 6), Reach (artists by `hop`), Artist size (Deezer fans). Shares come from `share` / `goal.blobs`, so it always agrees with the cloud. Next ideas: an artist / campaign view, and a vibe vector from reviews (needs real reviews; anything sampled must say so).
 > A VIBE IS NEVER PADDED (12-29, Eric: a Kanye album in Christmas > Quiet piano): the filler for thin GENRES (`dealWide`) no longer runs for vibes; see the note over `ENOUGH_G`. Deezer's playlist goes between and carries thin ones alone. "All 361 picks deal 40" is true of genres only.
 > LESS TEXT (12-29, Eric): lower right = album info, then Fans also like, their artists, their plays, Genre; no reason line there (the phone's card has it), which replaces 'wants more association facts' above. Bottom row = just n/40 and Deal again beside it, no title.
 > LEFT SIDE PICKS (12-29, Eric): Genre and Vibe there = the phone's picker (`choosePick` → `sdDoomMap.pick` → `choose`), lit from either side (`chosen`); the words inside (`INSIDE`) show only under the chosen one. A name pressed on the map only opens that ball, the list stays. Upload sits under the username. Order: who, Based on, Swipe picks, Show, Grouped by, Bubbles, Colour, Genre, Vibe, artists last.
@@ -592,19 +595,16 @@
 > your review of the album); your own split review cards (home, profile, album,
 > artist) get a share icon after the pencil (`shareMine` in `revCardInner`,
 > share.js 'rev' keyed by the card's REV_INDEX key).
-> **FULL-PAGE SHARE (12-01)** — the share sheet is a full page (`.sd-sp`,
-> sharepage.css; `ensureShareSheet` in share.js): blurred cover, close + title,
-> Send to row, the card, then Instagram · Tumblr · Save image (no X, no Copy text). Every
-> album / review / artist share draws `buildStoryCard(spec)` — 1080×1920, the DM
-> story's look: who shared it (face, name, "reviewed / rated · shared by @you"),
-> big score + discs, CD (artist: round photo), title / artist · year, the review
-> on a feathered backing (`scFeather`), then rows, the INTRO's belt-drive mark
-> (SD_INTRO_BELT + three circles, stroked) + `spindeck-wordmark-white.png` lower right;
-> the block shrinks to fit (CD → review lines → rows). Specs: `scReviewSpec`
-> (yours with your song ratings, or someone else's `by`), `scAlbumSpec` (new
-> 'album' kind = the album page's Share: overall score + top songs), and
-> `scArtistSpec` (albums average + up to 5 albums). The old 4:5 builders
-> (buildShareCard / buildReviewCard / buildArtistCard) are unused, kept.
+> **SHARE PAGE + CARD (12-30, replaces 12-01's)** — a full page (`.sd-sp`, sharepage.css;
+> `ensureShareSheet`, share.js): close + title, friends row (no "Send to"), the card, then
+> Text message · Instagram · Save image as bare thin icons near the bottom. EVERY card is 1080×1920.
+> Album / review / artist = `buildStoryCard(spec)`: Swipe's page without the songs (score +
+> discs, CD, title / artist; yours is green, as on Swipe), a review's words where the songs
+> were, an artist's albums as rows. `scFoot`: you (face + username) lower left, `SD_MARK`
+> lower right. An album / review goes out as a VIDEO (`scVideo`): the CD turns once in 7s and loops,
+> encoded on the phone (WebCodecs + vendor/mp4-muxer.js), with Swipe's rain if it's raining there
+> (`SDRain.filmStart`); no encoder = the image. Playlist / favourites keep their layouts on `scBase` + `scFoot`. The 4:5
+> builders (buildShareCard / buildReviewCard / buildArtistCard) are unused, kept.
 > **SWIPE = THE WHOLE DEEZER CATALOGUE (11-30)** — every deal also asks Deezer
 > (`pullDeezer`): picked genres' charts, and for For You / Everything Deezer's
 > overall chart + editorial new releases (`DZ_ALL` = `__everything` in the genre

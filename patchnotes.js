@@ -25,7 +25,7 @@ const PATCH_NOTES = [
     date: '26 Dec 2026',
     title: 'A new home',
     items: [
-      'Trending is the homepage. Reviews moved to the quill.',
+      'Home is the review feed again. The app opens on Swipe, the logo in the bottom bar.',
       'Tap Popular to pick a vibe, genre or decade.',
       'Friends and Listen later are feeds now too.',
       'Rain, with a city or a forest behind it.',

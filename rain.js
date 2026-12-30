@@ -32,7 +32,8 @@
   // [glass px per CSS px, backdrop px per CSS px, frames per scene redraw]
   const TIERS = [[2, .8, 2], [1.5, .65, 3], [1, .5, 4]];
   let tier = 0;
-  const RS = () => Math.min(TIERS[tier][0], devicePixelRatio || 1);
+  let film = null;   // the share video's own rain, while one is being made (filmStart)
+  const RS = () => film ? film.rs : Math.min(TIERS[tier][0], devicePixelRatio || 1);
 
   let fx = null, lib = null, root = null, glass = null, bgc = null, bgx = null, still = null;
   let cover = null, coverUrl = '', soft0 = null, prev = null, tint = { acc: '#6b6b78', base: '#16161c' }, now = null;
@@ -629,7 +630,7 @@
 
   async function mount(el) {
     root = el;
-    if (!want || calm() || fx) return;
+    if (!want || calm() || fx || film) return;       // film: filmEnd mounts it again
     const my = ++tok;
     try { await loadLib(); } catch (e) { return; }
     if (my !== tok || !want || root !== el || !el.isConnected) return;
@@ -661,6 +662,7 @@
     try { const x = g.getContext('webgl2').getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) {}   // phones allow few live contexts
   }
   function off() {
+    if (film) film.stop = true;
     ++tok; cancelAnimationFrame(raf); raf = 0; clearTimeout(burst);
     cars = []; folk = []; cityMap = null; moment = null; nextMoment = 0; step.seeded = 0;
     Object.keys(SCN).forEach(k => delete SCN[k]);
@@ -725,5 +727,45 @@
     });
   }
 
-  window.SDRain = { mount, unmount, album, hold, light, html, wire };
+  /* ── RAIN FOR THE SHARE VIDEO (Eric 12-30: "if its raining it has the rain effect in the
+     video as well"; share.js scVideo). Only while it is raining on Swipe. The same glass, scene
+     and flow at the video's own 1080×1920, stepped a frame at a time instead of by the clock.
+     The live rain stands down meanwhile (the library draws to one canvas at a time; the share
+     page covers it) and comes back at the end. frame() = the next picture, or null if Swipe closed. */
+  async function filmStart(image, cols, W, H) {
+    if (!fx || calm()) return null;
+    off();
+    const F = film = { rs: W / 390, stop: false }, g = document.createElement('canvas'); let made = null, t = 0, n = 0;
+    const end = () => { if (film !== F) return; if (made) kill(made, g); film = null; const r = root; off(); if (r && r.isConnected) mount(r); };
+    try {
+      g.width = W; g.height = H;
+      bgc = document.createElement('canvas'); bgc.width = Math.round(W * .6); bgc.height = Math.round(H * .6); bgx = bgc.getContext('2d');
+      tint = { acc: cols.accent || '#6b6b78', base: cols.box1color || '#16161c' };
+      if (!sceneOn()) {
+        const im = new Image(); im.crossOrigin = 'anonymous';
+        const ok = await new Promise(r => { im.onload = () => r(true); im.onerror = () => r(false); im.src = small(image); });
+        if (F.stop) throw 0;
+        soft0 = ok ? softCover(im) : null;
+      }
+      paint(); compose(0);
+      const rs = F.rs;
+      made = new lib(Object.assign({ canvas: g, background: bgc, mist: true, mistColor: mistOf(), mistBlurStep: 4,
+        spawnSize: [16 * rs, 43 * rs], dropletSize: [6 * rs, 16 * rs] }, rainOpts()));
+      await made.renderer.loadAssets();
+      if (F.stop) throw 0;
+    } catch (e) { if (e) console.warn('rain film', e); end(); return null; }
+    const frame = () => {
+      if (F.stop) return null;
+      t += 1000 / 30; n++;
+      if (sceneOn()) { step(t, 1 / 30); if (n % 2 === 0) { compose(t); made.setBackground(bgc).catch(() => {}); } }
+      made.update({ dt: .06, total: t / 1000 });       // two of the live loop's 60ths
+      return g;
+    };
+    // wet glass from the first frame, as fogNow does
+    Object.assign(made.options, { mistTime: 0.05, dropletsPerSeconds: Math.round(1800 * Math.min(1, rate())) });
+    for (let i = 0; i < 60 && !F.stop; i++) { if (i === 30) Object.assign(made.options, rainOpts()); frame(); if (i % 10 === 9) await new Promise(r => setTimeout(r, 0)); }
+    return { frame, end };
+  }
+
+  window.SDRain = { mount, unmount, album, hold, light, html, wire, filmStart };
 })();
