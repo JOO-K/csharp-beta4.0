@@ -51,6 +51,13 @@
 > **NO UPPER-LEFT TOOLS (2026-12-28)** — Onboarding / Feedback on the desktop viewer
 > are `.tb-dev` now, so the corner is empty unless `?tools` is on the URL.
 >
+> **MAP: ARTISTS + OVER TIME (2026-12-30)** — algo.html goes genre > sub-genre > ARTIST (`S.art`, `setArt`,
+> `artShape`): each album a metaball with its cover, joined in release order, gold = theirs; asked live from Deezer,
+> first-release dates from Wikidata (`discOf`). A record not on the map stands in via `asAlbum` so it plays.
+> Grouped by > Over time (`S.time`, `timeShape`): left-right = release year, every genre / sub-genre / artist a river
+> of metaballs. Only yours filters the balls at every level (`theirs`). `algo-years.json` = original years where Deezer
+> has the reissue's; rerun `tools/fix_album_years.py` after rebuilding the map.
+>
 > **HOW SWIPE PICKS (2026-12-28)** — `algo.html` (+ algo.js / algo.css / algo-core.js), a point cloud of ~6,300 real
 > albums opened by the **Algorithm** button, upper left on the desktop viewer. algo-core.js holds both rules:
 > `today()` = what Swipe does now, `taste()` = a PROPOSAL (taste flows from your artists along Deezer's related-artist

@@ -9,7 +9,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 #cloud { position: fixed; left: var(--side); top: 0; width: calc(100vw - var(--side)); height: calc(100vh - var(--dock)); display: block; cursor: grab; touch-action: none; }
 #cloud:active { cursor: grabbing; }
 #cloud.hit { cursor: pointer; }
-#names, #picks, #trail, #tags { position: fixed; left: var(--side); top: 0; right: 0; bottom: var(--dock); overflow: hidden; pointer-events: none; }
+#names, #picks, #trail, #tags, #discs { position: fixed; left: var(--side); top: 0; right: 0; bottom: var(--dock); overflow: hidden; pointer-events: none; }
 #names span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--ink); text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 1px 2px var(--bg); transition: opacity .3s; }
 /* genre view: the genre over its circle (press = go there), the sub-genre in its disc */
 #names .g { position: absolute; left: 0; top: 0; padding: 0; white-space: nowrap; font-size: 16px; font-weight: 700; letter-spacing: -.2px; line-height: 1.2; color: var(--ink); text-align: center; pointer-events: auto; text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg); transition: opacity .3s; }
@@ -21,10 +21,15 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 #names .mix { color: var(--gold); }
 #names .s em { display: none; font-style: normal; font-size: 11.5px; font-weight: 500; line-height: 1.2; color: #cfc9be; }
 #names .axis { font-size: 14px; font-weight: 600; color: #cfc9be; }
+#names .year { font-weight: 700; color: var(--ink); }
 #names .open { font-size: 14px; line-height: 1.2; text-align: center; }
 #names .open em { display: block; }
-#names .open:not(.who) { cursor: pointer; }
-#names .open:not(.who):hover { color: var(--gold); }
+/* an artist open: a cover in each of their balls */
+#discs i { position: absolute; left: 0; top: 0; border-radius: 4px; background: #222 center/cover; box-shadow: 0 4px 14px rgba(0,0,0,.5); transition: opacity .3s; }
+#discs i.yours { box-shadow: 0 0 0 2px var(--gold), 0 4px 14px rgba(0,0,0,.5); }
+#discs i.now { box-shadow: 0 0 0 3px var(--gold), 0 0 0 7px rgba(232,168,60,.28); }
+#names .open { cursor: pointer; }
+#names .open:hover { color: var(--gold); }
 #names .sub { font-size: 18px; }
 #names .sub small { display: block; font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: #cfc9be; }
 #picks i { position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 4px; background: #222 center/cover; box-shadow: 0 0 0 1.5px var(--ink), 0 6px 18px rgba(0,0,0,.6); }
@@ -79,6 +84,8 @@ h2 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--faint); co
 .arts:focus-visible { outline: 1px solid var(--dim); }
 .arts span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 700; letter-spacing: -.3px; line-height: 1.4; }
 .arts span.off { color: #7d7972; }
+.arts button { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 700; letter-spacing: -.3px; line-height: 1.4; text-align: left; }
+.arts button:hover, .arts button.on { color: var(--gold); }
 #genre, #vibe { gap: 2px 14px; }
 #genre button, #vibe button { font-size: 14px; }
 /* what's inside the chosen one opens right under it */
@@ -181,6 +188,7 @@ h2 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--faint); co
 #info .row > * + * { margin-left: .5em; }
 #info button { display: inline; padding: 0; pointer-events: auto; font-size: 1em; font-weight: 600; line-height: inherit; white-space: nowrap; color: var(--ink); text-shadow: inherit; }
 #info button:hover { color: var(--gold); }
+#info .top .by { display: block; margin: .1em 0 0 auto; font-size: 1.05em; font-weight: 400; white-space: normal; text-align: right; }
 @media (max-width: 760px) { #info { left: 12px; right: 12px !important; width: auto; } }
 
 /* upper left of the map: the axes, small, turning with it; under them how a picked genre or vibe is made */
@@ -197,7 +205,7 @@ h2 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--faint); co
 @media (max-width: 760px) { #corner { display: none; } }
 
 /* bars: the cloud's numbers as charts (paintBars), in the room left of the phone. One gold: each chart is one measure */
-.bars #cloud, .bars #names, .bars #picks, .bars #trail, .bars #tags, .bars #corner, .bars #key, .bars .cloud-only { display: none; }
+.bars #cloud, .bars #names, .bars #discs, .bars #picks, .bars #trail, .bars #tags, .bars #corner, .bars #key, .bars .cloud-only { display: none; }
 #bars { position: fixed; left: var(--side); top: 0; right: calc(var(--deck, 0px) + 40px); bottom: var(--dock); padding: 22px 12px 22px 30px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; font-size: clamp(13.5px, min(1.45vh, .9vw), 22px); }
 #bars header:empty { display: none; }
 #bars header { margin-bottom: 1.6em; }

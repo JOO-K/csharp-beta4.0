@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="algo.css?v=32">
+<link rel="stylesheet" href="algo.css?v=33">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
 <body>
@@ -18,6 +18,7 @@
   <span id="load-what">Albums and links</span>
 </div>
 <canvas id="cloud" aria-label="Map of albums. Close together means shared listeners."></canvas>
+<div id="discs" aria-hidden="true"></div>
 <div id="names"></div>
 <svg id="trail" aria-hidden="true"><path class="b2"/><path class="b1"/><g><path/><circle r="4.5"/></g></svg>
 <div id="picks" aria-hidden="true"></div>
@@ -67,7 +68,7 @@
 
   <section class="cloud-only">
     <h2>Grouped by</h2>
-    <div class="words" id="group"><button type="button" data-g="1" class="on">Genre</button><button type="button" data-g="0">Listeners</button></div>
+    <div class="words" id="group"><button type="button" data-g="1" class="on">Genre</button><button type="button" data-g="0">Listeners</button><button type="button" data-g="2">Over time</button></div>
   </section>
 
   <section class="cloud-only">
@@ -106,6 +107,6 @@
 <div id="tip" hidden></div>
 <script src="genrelists.js?v=1"></script>
 <script src="algo-core.js?v=10"></script>
-<script type="module" src="algo.js?v=43"></script>
+<script type="module" src="algo.js?v=44"></script>
 </body>
 </html>

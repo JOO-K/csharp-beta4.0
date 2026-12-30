@@ -20,6 +20,10 @@
    · BASED ON (yours only): Spotify / Reviews / Favorites / Listened / Listen later,
      each on or off. The last four are your profile's own lists, which the app
      leaves in localStorage (sdMyLists, app.js); read only, and live.
+   · AN ARTIST (S.art, Eric 12-30: "go further in from sub genre into artists … break down the
+     discography into the same metaball system"): every album a ball, asked live (discOf).
+   · OVER TIME (S.time, same day: "in 3d space over time … plotted with a time vector"): the
+     compass's left-right becomes the years, at every level (timeShape, artShape).
    Nothing here changes the app or its storage. Uploads are read in the page.
    ============================================================ */
 import * as THREE from 'three';
@@ -49,12 +53,13 @@ async function load(name) {
   b.got = b.all; b.end = true; loadBar();
   return new Blob(parts);
 }
-let map, sheetUrl, vibes, moodText;
+let map, sheetUrl, vibes, moodText, years = {};       // years = when a record first came out, where Deezer only has the reissue (tools/fix_album_years.py)
 try {
-  const [m, c, v, d] = await Promise.all([load('algo-map.json'), load('images/algo-covers.webp'), load('algo-vibes.json'), load('algo-moods.txt')]);
+  const [m, c, v, d, y] = await Promise.all([load('algo-map.json'), load('images/algo-covers.webp'), load('algo-vibes.json'), load('algo-moods.txt'), fetch('algo-years.json?v=1').then(r => r.json()).catch(() => ({}))]); years = y;
   map = JSON.parse(await m.text()); vibes = JSON.parse(await v.text()); moodText = (await d.text()).replace(/\r/g, ''); sheetUrl = URL.createObjectURL(c);
 } catch (e) { $('#load p').textContent = 'The map didn’t load.'; $('#load-what').textContent = 'Refresh the page to try again.'; throw e; }
 const K = SDAlgo.create(map), { A, L } = K;
+L.forEach(a => { if (years[a.id]) a.year = years[a.id]; });
 
 /* ── the person ── */
 const PEOPLE = [
@@ -64,7 +69,7 @@ const PEOPLE = [
   { id: 'eric', name: 'Eric', at: 'ericd' },
   { id: 'kpop', name: 'Kpopper', at: 'kpopper.wav' }, { id: 'oldies', name: 'Hank', at: 'hank_onvinyl' }, { id: 'hyperpop', name: '16yearold', at: 'n1ghtcore16' },
 ];
-const S = { who: 'eric', name: 'Eric', person: { artists: [], via: [] }, mode: 'today', only: false, path: false, group: 1, mixed: true, bars: false, focus: -1, sub: -1, seed: 7, colour: 0, pick: null, scope: null, sp: null, lists: {} };
+const S = { who: 'eric', name: 'Eric', person: { artists: [], via: [] }, mode: 'today', only: false, path: false, group: 1, mixed: true, bars: false, focus: -1, sub: -1, art: -1, time: false, seed: 7, colour: 0, pick: null, scope: null, sp: null, lists: {} };
 function known(id) {
   const artists = [], via = [];
   (map.tastes[id] || []).forEach(([dzId, name], i) => {
@@ -371,7 +376,10 @@ function fill(o) {                                                            //
 }
 const shapeOf = p => { let o; if (S.mixed) o = shapeMixed(p); else { links = []; o = fill(shapeApart(p)); } o.m[V] = [0, 0, 0, 1];
   if (S.scope && S.focus === V) o.body = L.map(a => S.scope.has(a) ? a.artist.sub : -1); else if (S.scope && S.sub === PICKED) o.body = L.map((a, i) => S.scope.has(a) ? PICKED : o.body[i]);
-  if (S.focus < 0 || (S.sub >= 0 && !o.body.includes(S.sub))) S.sub = -1; return S.focus < 0 ? o : focusShape(o, S.focus, p, S.sub); };
+  if (S.art >= 0 && S.focus >= 0 && !A[S.art].albums.some(a => o.body[a.n] === S.sub)) S.sub = o.body[A[S.art].albums[0].n];
+  if (S.focus < 0 || (S.sub >= 0 && !o.body.includes(S.sub))) S.sub = -1; if (S.sub < 0) S.art = -1;
+  o.c = o.m[S.focus < 0 ? V : S.focus];
+  return S.art >= 0 ? artShape(o) : S.time ? timeShape(o, p) : S.focus < 0 ? o : focusShape(o, S.focus, p, S.sub); };
 /* ONE GENRE, OPENED UP (Eric 12-29: metaballs, then "it feels a bit flat … an axis of
    temperament like one of those political axis charts but 3d"). A mood compass:
      left-right  dark  -> bright        up  calm -> intense        depth  acoustic -> electronic
@@ -484,7 +492,7 @@ function scopeOf(p) {
 const moodWords = m => { const w = m.map((x, k) => [Math.abs(x - 5), AXES[k][x > 5 ? 1 : 0].toLowerCase()]).filter(x => x[0] >= 1.5).sort((a, b) => b[0] - a[0]).map(x => x[1]); return w.length ? w.join(', ') : 'in the middle of everything'; };
 const scoped = a => S.focus === V && S.scope ? S.scope.has(a) : true;
 function leadsOf(o, sub, w) {
-  const n = new Map(); L.forEach((a, i) => { if (o.body[i] === sub) n.set(a.artist.n, (n.get(a.artist.n) || 0) + 1); });
+  const n = new Map(); const ok = theirs(); L.forEach((a, i) => { if (o.body[i] === sub && ok(a)) n.set(a.artist.n, (n.get(a.artist.n) || 0) + 1); });
   const all = [...n.keys()].sort((a, b) => w[b] - w[a] || A[b].fans - A[a].fans || a - b), own = all.filter(a => w[a] > 0).slice(0, OWN), famed = all.filter(a => !own.includes(a)).sort((a, b) => A[b].fans - A[a].fans || a - b);
   const lead = [...own, ...famed].slice(0, LEADS), inside = new Map(lead.map(a => [a, { b: a, lead: A[a], w: 0, n: 0, h: -1, arts: new Set(), mood: moodA[a] }]));
   all.forEach(a => {
@@ -498,11 +506,20 @@ function leadsOf(o, sub, w) {
   out.forEach((k, i) => { inside.get(i).mood = meanMood(A[i].albums.filter(x => !inside.has('L' + x.n))); });
   return inside;
 }
-function focusShape(o, g, person, sub = -1) {
+/* ONLY YOURS inside a genre, sub-genre or artist (Eric 12-30: "just see the ones we listened
+   to"): only the balls of artists this person plays, or has an album of in a list that's on. */
+const theirs = () => { if (!S.only) return () => true; const s = new Set(S.lists.mine.map(x => x.a.artist.n)); S.person.artists.forEach(x => s.add(x.a.n)); return a => s.has(a.artist.n); };
+function insideOf(o, g, person, sub) {
   let inside = new Map(); const w = new Float64Array(A.length);
   person.artists.forEach(x => { w[x.a.n] += x.w; }); person.via.forEach(v => v.near.forEach(a => { w[a.n] += v.w / v.near.length; }));
-  if (sub >= 0) inside = leadsOf(o, sub, w);
-  else L.forEach((a, i) => { const m = map.subs[a.artist.sub].g, h = g === V ? m : o.side[i]; if (g === V ? o.body[i] < 0 : m !== g && h !== g) return; const b = o.body[i]; if (!inside.has(b)) inside.set(b, { b, w: 0, n: 0, h: -1, arts: new Set() }); const x = inside.get(b); x.n++; if (!x.arts.has(a.artist.n)) { x.arts.add(a.artist.n); x.w += w[a.artist.n]; } if (m !== h) x.h = m === g ? h : m; });
+  if (sub >= 0) return leadsOf(o, sub, w);
+  const ok = theirs();
+  L.forEach((a, i) => { if (!ok(a)) return; const m = map.subs[a.artist.sub].g, h = g === V ? m : o.side[i]; if (g === V ? o.body[i] < 0 : m !== g && h !== g) return; const b = o.body[i]; if (!inside.has(b)) inside.set(b, { b, w: 0, n: 0, h: -1, arts: new Set() }); const x = inside.get(b); x.n++; if (!x.arts.has(a.artist.n)) { x.arts.add(a.artist.n); x.w += w[a.artist.n]; } if (m !== h) x.h = m === g ? h : m; });
+  return inside;
+}
+const nothing = o => { const c = o.c; o.axes = [0, 1, 2].map(k => [-1, 1].map(e => [0, 1, 2].map(q => c[q] + (q === k ? e : 0) * c[3]))); o.reach = [c[3] * 1.1, c[3] * 1.1]; o.blobs = []; o.kin = []; return o; };
+function focusShape(o, g, person, sub = -1) {
+  const inside = insideOf(o, g, person, sub); if (!inside.size) return nothing(o);
   const B = [...inside.values()], n = B.length, all = B.reduce((t, x) => t + x.w, 0), alb = B.reduce((t, x) => t + x.n, 0), at = new Map();
   B.forEach((x, i) => { x.part = all ? x.w / all : 0; x.v = all ? .12 * x.n / alb + .88 * x.part : x.n / alb; x.arts.forEach(a => at.set(a, i)); });
   const top = Math.cbrt(Math.max(...B.map(x => x.v))); B.forEach(x => { x.r = Math.max(TINY, Math.cbrt(x.v) / top); });
@@ -515,15 +532,8 @@ function focusShape(o, g, person, sub = -1) {
   // the compass: where each ball's artists average, stretched to fill the room this genre has,
   // but round a middle pulled toward neutral: in a genre where everyone is intense nobody sits at Calm (Gesaffelstein in Techno, Eric 12-29)
   if (sub < 0) B.forEach(x => { const l = x.b < NS ? null : [...x.arts]; x.mood = l ? [0, 1, 2].map(k => l.reduce((t, i) => t + moodA[i][k], 0) / l.length) : moodOf[x.b]; });
-  const span = [0, 1, 2].map(k => { const v = B.map(x => x.mood[k]), a = Math.min(...v), b = Math.max(...v); const c = (a + b) / 2 * .4 + 5 * .6; return [c, Math.max(1.25, b - c, c - a)]; }), wide = 1.05 * Math.cbrt(n) + .5;
-  const T = B.map((x, i) => x.mood.map((v, k) => (v - span[k][0]) / span[k][1] * wide + .02 * Math.sin(i * 5.1 + k * 2))), P = T.map(p => p.slice());
-  for (let t = 0; t < 400; t++) {
-    P.forEach((p, i) => { for (let k = 0; k < 3; k++) p[k] += (T[i][k] - p[k]) * .06 * (1 - t / 400); });
-    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { const d = dist(P[i], P[j]), e = (B[i].r + B[j].r) * (kin[i][j] ? 1.3 : ROOM) - d; if (e > 0) for (let k = 0; k < 3; k++) { const u = (P[i][k] - P[j][k]) / d * e * .5; P[i][k] += u; P[j][k] -= u; } }
-  }
-  const lo = [0, 1, 2].map(k => Math.min(...P.map((p, i) => p[k] - B[i].r))), hi = [0, 1, 2].map(k => Math.max(...P.map((p, i) => p[k] + B[i].r))), mid = lo.map((v, k) => (v + hi[k]) / 2);
-  const R = Math.max(...P.map((p, i) => Math.hypot(...p.map((v, k) => v - mid[k])) + B[i].r)), c = o.m[g], f = c[3] / R;
-  B.forEach((x, i) => { x.p = P[i].map((v, k) => c[k] + (v - mid[k]) * f); x.r *= f; if (sub >= 0) return; const t = x.b < NS ? o.s : o.q; t[x.b < NS ? x.b : x.b - NS] = [...x.p, x.r]; });
+  compass(o, o.c, B, kin);
+  if (sub < 0) B.forEach(x => { const t = x.b < NS ? o.s : o.q; t[x.b < NS ? x.b : x.b - NS] = [...x.p, x.r]; });
   // inside a ball the same compass again: its darkest records to the left, its most intense on top
   const alone = new Map(B.filter(x => x.alb !== undefined).map(x => [x.alb, x])), held = new Map();
   L.forEach((a, i) => { const x = sub < 0 ? inside.get(o.body[i]) : o.body[i] === sub ? alone.get(i) || B[at.get(a.artist.n)] : null; if (x) { if (!held.has(x)) held.set(x, []); held.get(x).push(i); } });
@@ -532,20 +542,149 @@ function focusShape(o, g, person, sub = -1) {
     [0, 1, 2].forEach(k => l.map((i, q) => [moodL[i][k] + 1.8 * ((i * [.6180340, .7548777, .5698403][k] + .37 * k) % 1), q]).sort((p, q) => p[0] - q[0]).forEach(([, q], r) => { u[q][k] = 2 * (r + .5) / N - 1; }));
     l.forEach((i, q) => { const p = u[q], m = Math.max(...p.map(Math.abs)), f = m / (Math.hypot(...p) || 1) * x.r * .93; o.at[i] = p.map((v, k) => x.p[k] + v * f); o.sc[i] = Math.max(.35, Math.min(sub < 0 ? 1.5 : 2.2, x.r / Math.cbrt(N) / PITCH)); });
   });
+  o.blobs = B; o.kin = kin; return o;
+}
+function compass(o, c, B, kin) {
+  const n = B.length, span = [0, 1, 2].map(k => { const v = B.map(x => x.mood[k]), a = Math.min(...v), b = Math.max(...v); const c = (a + b) / 2 * .4 + 5 * .6; return [c, Math.max(1.25, b - c, c - a)]; }), wide = 1.05 * Math.cbrt(n) + .5;
+  const T = B.map((x, i) => x.mood.map((v, k) => (v - span[k][0]) / span[k][1] * wide + .02 * Math.sin(i * 5.1 + k * 2))), P = T.map(p => p.slice());
+  for (let t = 0; t < 400; t++) {
+    P.forEach((p, i) => { for (let k = 0; k < 3; k++) p[k] += (T[i][k] - p[k]) * .06 * (1 - t / 400); });
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { const d = dist(P[i], P[j]), e = (B[i].r + B[j].r) * (kin[i][j] ? 1.3 : ROOM) - d; if (e > 0) for (let k = 0; k < 3; k++) { const u = (P[i][k] - P[j][k]) / d * e * .5; P[i][k] += u; P[j][k] -= u; } }
+  }
+  const lo = [0, 1, 2].map(k => Math.min(...P.map((p, i) => p[k] - B[i].r))), hi = [0, 1, 2].map(k => Math.max(...P.map((p, i) => p[k] + B[i].r))), mid = lo.map((v, k) => (v + hi[k]) / 2);
+  const R = Math.max(...P.map((p, i) => Math.hypot(...p.map((v, k) => v - mid[k])) + B[i].r)), f = c[3] / R;
+  B.forEach((x, i) => { x.p = P[i].map((v, k) => c[k] + (v - mid[k]) * f); x.r *= f; });
   const half = [0, 1, 2].map(k => Math.max((hi[k] - lo[k]) / 2 * OUT, R * WIDE) * (k === 1 ? 1 : 1.3));      // sideways and depth reach further: there's room, and a ball in front can't cover the word
   o.axes = [0, 1, 2].map(k => [-1, 1].map(e => [0, 1, 2].map(q => c[q] + (q === k ? e * half[k] : Math.max(-.3 * R, Math.min(.3 * R, -mid[q]))) * f)));
   o.reach = [Math.max(half[0] * .9 + half[2] * .42, ...P.map((p, i) => Math.abs(p[0] - mid[0]) * .86 + Math.abs(p[2] - mid[2]) * .5 + B[i].r / f)) * f, Math.max(half[1], ...P.map((p, i) => Math.abs(p[1] - mid[1]) * .95 + Math.abs(p[2] - mid[2]) * .25 + B[i].r / f)) * f];
+  return o;
+}
+/* AN ARTIST OPENED UP (Eric 12-30). The map has their three or four best-known albums; the rest
+   is asked when they're opened: Deezer's list (albums and EPs, editions of one record joined)
+   and Wikidata for the day each first came out. The map's own show at once.
+   Mood = algo-moods.txt where the record is rated, else the artist's own, so unrated ones sit
+   together. Size = fans, gold = theirs, joined = one record to the next, in order of release. */
+const DISCS = new Map(), RECORDS = 36;
+const oneOf = t => bare(t.replace(/\s+-\s+(ep|single|deluxe|remaster\w*|expanded)( edition)?$/i, '')) || K.key(t), plain = t => t.replace(/\s*[([][^)\]]*(remaster|deluxe|edition|version|anniversary|expanded|bonus)[^)\]]*[)\]]/gi, '') || t;
+function discOf(n) {
+  if (DISCS.has(n)) return DISCS.get(n);
+  const a = A[n], d = { by: new Map(), wait: true }; DISCS.set(n, d);
+  const add = r => { const k = oneOf(r.title), o = d.by.get(k); if (!o) { d.by.set(k, r); return; } o.at = Math.min(o.at, r.at); if (!o.x && r.fans > o.fans) Object.assign(o, { id: r.id, img: r.img, title: r.title }); o.fans = Math.max(o.fans, r.fans); };
+  a.albums.forEach(x => add({ title: x.title, at: x.year + .5, id: x.id, img: x.img, fans: x.fans, x }));
+  const when = s => { const [y, m = 7, q = 1] = String(s || '').split('-').map(Number); return y > 1900 ? y + (m - 1) / 12 + (q - 1) / 365 : 0; };
+  const wiki = async () => {                                         // every record Wikidata has for this Deezer artist, with its first date
+    const q = `SELECT ?l (MIN(?d) AS ?y) WHERE { ?a wdt:P2722 "${+a.id}" . ?r wdt:P175 ?a ; wdt:P577 ?d ; wdt:P31 ?t ; rdfs:label ?l . VALUES ?t { wd:Q482994 wd:Q208569 wd:Q169930 wd:Q222910 wd:Q209939 wd:Q4176708 wd:Q105543609 } FILTER(LANG(?l) IN ("en","mul")) } GROUP BY ?l`;
+    try { return (await (await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q))).json()).results.bindings.filter(x => x.y); } catch (e) { return []; }
+  };
+  // Deezer allows 50 questions in 5 seconds and the phone asks too, so a refusal is asked again
+  const list = async () => { for (let k = 0; k < 4; k++) { const r = await dz(`artist/${a.id}/albums?limit=100`); if (r) return r; await new Promise(ok => setTimeout(ok, 2000)); } return null; };
+  Promise.all([list(), Promise.race([wiki(), new Promise(ok => setTimeout(() => ok([]), 5000))])]).then(([r, old]) => {
+    ((r || {}).data || []).forEach(x => { if (/^(album|ep)$/.test(x.record_type) && x.md5_image && !/karaoke|commentary|instrumentals?\b/i.test(x.title)) add({ title: x.title, at: when(x.release_date) || 0, id: x.id, img: x.md5_image, fans: x.fans || 0 }); });
+    old.forEach(x => { const o = d.by.get(oneOf(x.l.value)), t = when(x.y.value.slice(0, 10)); if (o && t && !/[([][^)\]]*(soundtrack|live)/i.test(o.title) && (t < o.at || !o.at || o.x && Math.floor(t) === Math.floor(o.at))) o.at = t; });
+    d.by.forEach((o, k) => { if (!o.at) d.by.delete(k); });
+    d.wait = false; d.failed = !r; if (!r) DISCS.delete(n); if (S.art === n) run(true, true);
+  });
+  return d;
+}
+// what this person has of one artist: the map's albums in their history, and yours by name from the app's lists
+function heardOf(n) {
+  const M = new Map(S.lists.mine.filter(x => x.a.artist.n === n).map(x => [oneOf(x.a.title), x.what.filter(Boolean).join(', ') || 'Theirs']));
+  if (S.who === 'eric') { const m = mine(), say = { reviews: 'Reviewed', fav: 'Favorite', listened: 'Listened', later: 'Listen later' }; for (const k in say) if (on.has(k)) (m[k] || []).forEach(r => { if (K.find(r[0]) === A[n] && !M.has(oneOf(r[1]))) M.set(oneOf(r[1]), say[k]); }); }
+  return M;
+}
+/* a record that isn't on the map stands in as an album of its artist's (n = their best known one
+   there), so the phone, the facts and what plays next take it like any other */
+function asAlbum(r, a) {
+  if (r.x) return r.x; if (r.as) return r.as;
+  const host = [...a.albums].sort((p, q) => q.fans - p.fans)[0];
+  return r.as = { ...host, disc: true, title: r.title, id: r.id, img: r.img, fans: r.fans, year: Math.floor(r.at), get p() { const b = S.art === a.n && goal.blobs && goal.blobs.find(x => x.rec === r); return b ? b.p : host.p; } };
+}
+function artShape(o) {
+  const a = A[S.art], c = o.c, was0 = goal.disc && goal.disc.a === a ? goal.disc.d : null, d = was0 && was0.failed ? was0 : discOf(a.n), own = heardOf(a.n), rate = a.moods || [];
+  const l = [...d.by].filter(([k]) => !S.only || own.has(k)).sort((p, q) => own.has(q[0]) - own.has(p[0]) || q[1].fans - p[1].fans).slice(0, RECORDS).sort((p, q) => p[1].at - q[1].at);
+  o.disc = { a, d, shown: l.length, all: d.by.size, own: [...d.by.keys()].filter(k => own.has(k)).length, wait: d.wait, failed: d.failed };
+  if (!l.length) return nothing(o);
+  const top = Math.max(1, ...l.map(x => x[1].fans));
+  const B = l.map(([k, r]) => { const t = r.title.toLowerCase(), m = rate.filter(x => t.startsWith(x[0])).sort((p, q) => q[0].length - p[0].length)[0]; return { b: 'R' + r.id, rec: r, lead: { name: plain(r.title) }, what: own.get(k) || '', part: own.has(k) ? 1 : 0, n: 1, h: -1, arts: new Set([a.n]), mood: r.x ? moodL[r.x.n] : m ? m[1] : moodA[a.n], r: Math.max(.45, Math.cbrt(r.fans / top)) }; });
+  const kin = B.map((_, i) => B.map((_, j) => Math.abs(i - j) === 1));
+  if (!S.time) compass(o, c, B, kin);
+  else {
+    const Y = yearsOf(B.map(x => x.rec.at)), u = .2 * Math.min(1, Math.sqrt(9 / B.length)), mid = moodA[a.n];
+    const P = B.map((x, i) => [Y.x(x.rec.at), ...[1, 2].map(k => (x.mood[k] - mid[k]) / 5 * .8 + .05 * Math.sin(i * 2.4 + k * 1.6))]); B.forEach(x => { x.r *= u; });
+    for (let t = 0; t < 200; t++) for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) { const e = (B[i].r + B[j].r) * 1.12 - dist(P[i], P[j]); if (e > 0) { const q = Math.hypot(P[i][1] - P[j][1], P[i][2] - P[j][2]) || 1; for (const k of [1, 2]) { const v = (P[i][k] - P[j][k]) / q * e * .3; P[i][k] += v; P[j][k] -= v; } } }
+    timeBox(o, c, B, P, Y);
+    B.forEach((x, i) => { x.p = P[i].map((v, k) => c[k] + v * c[3]); x.r *= c[3]; });
+  }
+  B.forEach(x => { if (x.rec.x) o.at[x.rec.x.n] = x.p.slice(); });
   o.blobs = B; o.kin = kin; return o;
+}
+/* OVER TIME (Eric 12-30: "in 3d space over time … similar to the listeners type but plotted
+   with a time vector"). Left to right = the year a record came out; up is still calm to intense
+   and depth acoustic to electronic. Every genre / sub-genre / artist is a river of metaballs:
+   as thick as the albums on the map from those years (Only yours: theirs), gold where this
+   person has some of them, rising and sinking a little as its sound changed. An album sits in
+   its river at its own year. An artist's river is their own albums only. */
+const TX = 1.3, TY = .74, TZ = .6;
+function yearsOf(l) {                                              // the stretch of years, and where one of them is (-TX .. TX)
+  const s = [...l].sort((a, b) => a - b); let lo = Math.floor(s[Math.floor(s.length * .008)]), hi = Math.ceil(s[s.length - 1] + .01); if (hi - lo < 6) { const m = 6 - hi + lo; lo -= Math.ceil(m / 2); hi += Math.floor(m / 2); }
+  const step = [1, 2, 5, 10, 20].find(v => (hi - lo) / v <= 8) || 20, ticks = []; for (let y = Math.ceil(lo / step) * step; y <= hi; y += step) ticks.push(y);
+  return { lo, hi, ticks, x: y => (Math.max(lo, Math.min(hi, y)) - lo) / (hi - lo) * 2 * TX - TX };
+}
+function timeBox(o, c, B, P, Y) {                                   // P in units of the ball's radius: centred, then the axes, the years and the camera's room round it
+  const ends = [1, 2].map(k => { const lo = Math.min(...P.map((p, i) => p[k] - B[i].r)), hi = Math.max(...P.map((p, i) => p[k] + B[i].r)), m = (lo + hi) / 2; P.forEach(p => { p[k] -= m; }); return (hi - lo) / 2; });
+  const hy = Math.max(.5, ends[0] + .06), hz = Math.max(.4, ends[1] + .06), at = p => p.map((v, k) => c[k] + v * c[3]), end = TX + .12;
+  o.axes = [[[-end, -hy, -hz], [end, -hy, -hz]], [[-end, -hy, -hz], [-end, hy, -hz]], [[-end, -hy, -hz], [-end, -hy, hz]]].map(l => l.map(at));
+  o.ticks = Y.ticks.map(y => ({ y, p: at([Y.x(y), -hy, hz]), q: at([Y.x(y), -hy, -hz]) }));
+  o.box = [end + .1, hy + .12, hz + .12]; o.top = at([0, hy, 0]); o.reach = [(TX + .2 + hz * .62) * c[3], (hy + hz * .3) * c[3]];
+}
+const NT = 110;
+function timeShape(o, person) {
+  const c = o.c, whole = S.focus < 0, sub = S.sub, inside = whole ? new Map(map.mains.map((_, g) => [g, { b: g, h: -1, arts: new Set() }])) : insideOf(o, S.focus, person, sub), hist = new Map(S.lists.mine.map(x => [x.a.n, x.w]));
+  inside.forEach((x, k) => { x.l = []; if (x.alb !== undefined) inside.delete(k); });
+  const loose = []; L.forEach((a, i) => { if (S.only && !hist.has(i)) return; const x = whole ? inside.get(mainOf(a)) : sub < 0 ? inside.get(o.body[i]) : o.body[i] === sub ? inside.get(a.artist.n) : null; if (x) x.l.push(i); else if (sub >= 0 && o.body[i] === sub) loose.push(i); });
+  const B = [...inside.values()].filter(x => x.l.length), n = B.length; if (!n) return nothing(o);
+  const Y = yearsOf(B.flatMap(x => x.l.map(i => L[i].year))), span = Y.hi - Y.lo, sig = sub >= 0 ? Math.max(.45, span * .011) : Math.max(.9, span * .02), yr = i => L[i].year + .1 + .8 * ((i * .6180340) % 1);
+  let most = 0, hot = 0;
+  B.forEach(x => {                                                   // per slice of time: how many, how much of it theirs, and the mood
+    const mean = x.mean = [0, 1, 2].map(k => x.l.reduce((t, i) => t + moodL[i][k], 0) / x.l.length); x.first = Math.min(...x.l.map(yr)); x.last = Math.max(...x.l.map(yr));
+    x.s = Array.from({ length: NT + 1 }, (_, q) => { const y = Y.lo + span * q / NT; let d = 0, m = 0; const v = [0, 0]; x.l.forEach(i => { const g = Math.exp(-(((Math.max(Y.lo, yr(i)) - y) / sig) ** 2) / 2); if (g < 1e-4) return; d += g; m += g * (hist.get(i) || 0); v[0] += g * moodL[i][1]; v[1] += g * moodL[i][2]; }); most = Math.max(most, d); hot = Math.max(hot, m); return { y, d, m, v: v.map((t, k) => (t + mean[k + 1]) / (d + 1) - mean[k + 1]) }; });
+    x.n = x.l.length; x.w = x.l.reduce((t, i) => t + (hist.get(i) || 0), 0); x.mem = new Set(x.l);
+  });
+  const all = B.reduce((t, x) => t + x.w, 0), big = .64 / Math.sqrt(n + 2); B.forEach(x => { x.part = all ? x.w / all : 0; x.s.forEach(q => { q.r = Math.max(.02, big * (q.d / most) ** .42); }); x.r = Math.max(...x.s.map(q => q.r)); });
+  const mid = [1, 2].map(k => { const v = B.map(x => x.mean[k]), a = Math.min(...v), b = Math.max(...v); return [(a + b) / 2, Math.max(1, (b - a) / 2)]; });
+  // moods bunch up, so where a river runs is half its mood, half its place in line (calmest at the bottom)
+  const rank = [1, 2].map(k => { const l = [...B].sort((a, b) => a.mean[k] - b.mean[k]); return B.map(x => n > 1 ? l.indexOf(x) / (n - 1) * 2 - 1 : 0); });
+  const T = B.map((x, i) => [0, ...[0, 1].map(k => (.5 * (x.mean[k + 1] - mid[k][0]) / mid[k][1] + .5 * rank[k][i]) * [TY, TZ][k] * .95 + .01 * Math.sin(i * 5 + k))]), P = T.map(p => p.slice());
+  for (let t = 0; t < 300; t++) {
+    P.forEach((p, i) => { for (const k of [1, 2]) p[k] += (T[i][k] - p[k]) * .05 * (1 - t / 300); });
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { const d = dist(P[i], P[j]), e = (B[i].r + B[j].r) * 1.12 - d; if (e > 0) for (const k of [1, 2]) { const u = (P[i][k] - P[j][k]) / d * e * .5; P[i][k] += u; P[j][k] -= u; } }
+  }
+  timeBox(o, c, B, P, Y);
+  const f = c[3], at = (x, y) => { const q = Math.max(0, Math.min(NT, (y - Y.lo) / span * NT)), i = Math.min(NT - 1, Math.floor(q)), e = q - i, a = x.s[i], b = x.s[i + 1]; return { r: a.r + (b.r - a.r) * e, v: a.v.map((v, k) => v + (b.v[k] - v) * e) }; };
+  B.forEach((x, i) => {
+    const mv = v => v.map((q, k) => P[i][k + 1] + Math.max(-1, Math.min(1, q / 3)) * x.r * 1.1); x.line = []; let was = -9;
+    x.s.forEach(q => { if (q.y < x.first - sig || q.y > x.last + sig) return; const X = Y.x(q.y); if (X - was < q.r * .4) return; was = X; x.line.push({ p: [X, ...mv(q.v)].map((v, k) => c[k] + v * f), r: q.r * f, part: hot ? q.m / hot : 0 }); });
+    if (!x.line.length) { const q = at(x, x.first); x.line.push({ p: [Y.x(x.first), ...mv(q.v)].map((v, k) => c[k] + v * f), r: q.r * f, part: hot && x.w ? 1 : 0 }); }
+    x.l.forEach((m, j) => { const y = yr(m), q = at(x, y), z = mv(q.v), t = j * 2.399963, d = q.r * .8 * Math.sqrt((j * .7548777) % 1); o.at[m] = [Y.x(y), z[0] + d * Math.cos(t), z[1] + d * Math.sin(t)].map((v, k) => c[k] + v * f); o.sc[m] = whole ? .62 : sub < 0 ? .8 * f : 1.5 * f; });
+    const by = [...x.line].sort((p, q) => q.r - p.r), N = x.line.length; x.p = by[0].p; x.r = by[0].r; x.spots = [by[0], ...[.5, .25, .75, .08, .92].map(e => x.line[Math.min(N - 1, Math.floor(e * N))])];
+  });
+  loose.forEach(m => { o.at[m] = [Y.x(yr(m)), ...[0, 1].map(k => Math.max(-1.1, Math.min(1.1, (moodL[m][k + 1] - mid[k][0]) / mid[k][1])) * [TY, TZ][k] * .8 + .05 * Math.sin(m * 2.1 + k))].map((v, k) => c[k] + v * f); o.sc[m] = .8 * f; });
+  o.blobs = B; o.kin = []; return o;
 }
 /* the skin: one surface round all of them (marching cubes, worked out once per genre),
    gold where this person listens. The covers show through it. */
 let skin = null;
 const axisLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#8d887f', transparent: true, opacity: 0, depthWrite: false })); axisLines.frustumCulled = false; scene.add(axisLines);
+const yearLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#8d887f', transparent: true, opacity: 0, depthWrite: false })); yearLines.frustumCulled = false; scene.add(yearLines);
 const farLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#e8a83c', transparent: true, opacity: 0, depthWrite: false })); farLines.frustumCulled = false; scene.add(farLines);
 const axisEls = AXES.flatMap((n, k) => n.map((t, e) => { const el = document.createElement('span'); el.className = 'axis'; el.textContent = t; el.style.opacity = 0; $('#names').append(el); return { el, k, e, p: null, w: el.offsetWidth }; }));
+let yearEls = [];
 function drawSkin() {
   axisEls.forEach(x => { x.p = goal.axes ? goal.axes[x.k][x.e] : null; x.o = goal.axes && goal.axes[x.k][0].map((v, q) => q === x.k ? goal.axes[(x.k + 1) % 3][0][q] : v); x.t = 0; }); axisLines.visible = farLines.visible = !!goal.axes;
-  if (goal.axes) axisLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(goal.axes.flat(2), 3));
+  if (goal.ticks) axisEls.forEach(x => { if (!x.k) x.p = null; else x.o = goal.axes[x.k][0].map((v, q) => (v + goal.axes[x.k][1][q]) / 2); });
+  if (goal.axes) { axisLines.geometry.dispose(); axisLines.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(goal.axes.flat(2), 3)); }
+  yearLines.visible = !!goal.ticks; if (goal.ticks) { yearLines.geometry.dispose(); yearLines.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(goal.ticks.flatMap(t => [...t.p, ...t.q]), 3)); }
+  yearEls.forEach(x => x.el.remove()); yearEls = (goal.ticks || []).map(t => { const el = document.createElement('span'); el.className = 'axis year'; el.textContent = t.y; el.style.opacity = 0; $('#names').append(el); return { el, p: t.p, w: el.offsetWidth }; });
   if (!goal.blobs) { if (skin) skin.visible = false; return; }
   if (!skin) {
     skin = new MarchingCubes(112, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uA: { value: 0 }, uD: { value: 1 }, uR: { value: 1 } },
@@ -553,35 +692,36 @@ function drawSkin() {
       fragmentShader: 'uniform float uA, uD, uR; varying vec3 vN, vV, vC; void main() { vec3 n = normalize(vN); float e = 1. - abs(dot(n, normalize(vV))), z = clamp((vV.z - uD) / uR * .5 + .5, 0., 1.), lit = max(0., dot(n, normalize(vec3(-.4, .8, .45)))); gl_FragColor = vec4(vC * (.75 + .5 * lit), uA * mix(1.1, .4, z) * (.06 + .13 * lit * lit + .75 * pow(e, 2.6))); }' }), false, true, 200000);
     skin.frustumCulled = false; skin.isolation = 1; scene.add(skin);
   }
-  const B = goal.blobs, c = goal.m[S.focus], H = c[3] * 1.18, N = skin.size, F = skin.field, C = skin.palette, grey = [.47, .45, .42], gold = [.95, .68, .27], hot = Math.max(1e-9, ...B.map(x => x.part));
-  skin.reset(); skin.position.set(c[0], c[1], c[2]); skin.scale.setScalar(H);
-  const b = B.map(x => ({ p: x.p.map((v, k) => (v - c[k]) / H), r: x.r * 1.1 / H, c: grey.map((v, k) => v + (gold[k] - v) * Math.sqrt(x.part / hot)) }));
+  const B = goal.blobs, c = goal.c, H = (goal.box || [1.18, 1.18, 1.18]).map(v => v * c[3]), h = H.map(v => v / c[3]), N = skin.size, F = skin.field, C = skin.palette, grey = [.47, .45, .42], gold = [.95, .68, .27], hot = Math.max(1e-9, ...B.map(x => x.part));
+  skin.reset(); skin.position.set(c[0], c[1], c[2]); skin.scale.set(...H);      // sizes below are in balls (c[3]); h = how far the grid reaches in them each way
+  const tone = v => grey.map((g, k) => g + (gold[k] - g) * Math.sqrt(v)), b = B.flatMap(x => x.line ? x.line.map(q => ({ p: q.p.map((v, k) => (v - c[k]) / c[3]), r: q.r / c[3], c: tone(q.part) })) : [{ p: x.p.map((v, k) => (v - c[k]) / c[3]), r: x.r * 1.1 / c[3], c: tone(x.part / hot) }]);
   const far = [];
   // the necks: a string of small balls between two related ones, thinner in the middle
-  B.forEach((_, i) => { for (let j = 0; j < i; j++) if (goal.kin[i][j]) {
+  if (goal.kin.length) B.forEach((_, i) => { for (let j = 0; j < i; j++) if (goal.kin[i][j]) {
     const p = b[i], q = b[j], d = dist(p.p, q.p), gap = d - p.r - q.r; if (gap <= -.1 * Math.min(p.r, q.r)) continue;
     if (gap > NECK * Math.min(p.r, q.r)) { far.push(...B[i].p, ...B[j].p); continue; }
-    const s = Math.max(.035, Math.min(p.r, q.r) * .42), m = Math.max(4, Math.ceil((gap + s * 2) / (s * .45)));
+    const s = Math.max(.04, Math.min(p.r, q.r) * .42), m = Math.max(4, Math.ceil((gap + s * 2) / (s * .45)));
     for (let x = 0; x <= m; x++) { const t = (p.r * .92 + (gap + (p.r + q.r) * .08) * x / m) / d, w = 1 - .35 * Math.sin(x / m * Math.PI); b.push({ p: p.p.map((v, k) => v + (q.p[k] - v) * t), r: s * w, c: p.c.map((v, k) => v + (q.c[k] - v) * x / m) }); }
   } });
   farLines.geometry.dispose(); farLines.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(far, 3));
-  const at = v => (v + 1) * N / 2;
-  for (const q of b) { const R = q.r * 1.8, box = q.p.map(v => [Math.max(0, Math.floor(at(v - R))), Math.min(N - 1, Math.ceil(at(v + R)))]);
+  const at = (v, k) => (v / h[k] + 1) * N / 2;
+  for (const q of b) { const R = q.r * 1.8, box = q.p.map((v, k) => [Math.max(0, Math.floor(at(v - R, k))), Math.min(N - 1, Math.ceil(at(v + R, k)))]);
     for (let z = box[2][0]; z <= box[2][1]; z++) for (let y = box[1][0]; y <= box[1][1]; y++) for (let x = box[0][0]; x <= box[0][1]; x++) {
-      const d = ((x * 2 / N - 1 - q.p[0]) ** 2 + (y * 2 / N - 1 - q.p[1]) ** 2 + (z * 2 / N - 1 - q.p[2]) ** 2) / (q.r * q.r); if (d > 3.2) continue;
+      const d = (((x * 2 / N - 1) * h[0] - q.p[0]) ** 2 + ((y * 2 / N - 1) * h[1] - q.p[1]) ** 2 + ((z * 2 / N - 1) * h[2] - q.p[2]) ** 2) / (q.r * q.r); if (d > 3.2) continue;
       const v = Math.exp(-4 * (d - 1)), i = (z * N + y) * N + x; F[i] += v; C[i * 3] += v * q.c[0]; C[i * 3 + 1] += v * q.c[1]; C[i * 3 + 2] += v * q.c[2];
     } }
   for (let i = 0; i < F.length; i++) if (F[i]) { C[i * 3] /= F[i]; C[i * 3 + 1] /= F[i]; C[i * 3 + 2] /= F[i]; }
   skin.update(); skin.visible = true;
   // ROUND (Eric 12-29): the grid only gets near the curve, so each point is slid onto it, and lit by its true slope
   const V = skin.positionArray, W = skin.normalArray, end = Math.min(skin.count, V.length / 3) * 3;
-  for (let i = 0; i < end; i += 3) for (let step = 0; step < 3; step++) {
+  const bins = Array.from({ length: 64 }, () => []), bin = x => Math.max(0, Math.min(63, Math.floor((x / h[0] + 1) * 32))); b.forEach(q => { for (let i = bin(q.p[0] - q.r * 1.8 - .03), e = bin(q.p[0] + q.r * 1.8 + .03); i <= e; i++) bins[i].push(q); });      // only the balls near a point count for it
+  for (let i = 0; i < end; i += 3) { const near = bins[bin(V[i] * h[0])]; for (let step = 0; step < 3; step++) {
     let f = 0, X = 0, Y = 0, Z = 0;
-    for (const q of b) { const x = V[i] - q.p[0], y = V[i + 1] - q.p[1], z = V[i + 2] - q.p[2], r2 = q.r * q.r, d = (x * x + y * y + z * z) / r2; if (d > 3.2) continue; const v = Math.exp(-4 * (d - 1)), g = 8 * v / r2; f += v; X += g * x; Y += g * y; Z += g * z; }
+    for (const q of near) { const x = V[i] * h[0] - q.p[0], y = V[i + 1] * h[1] - q.p[1], z = V[i + 2] * h[2] - q.p[2], r2 = q.r * q.r, d = (x * x + y * y + z * z) / r2; if (d > 3.2) continue; const v = Math.exp(-4 * (d - 1)), g = 8 * v / r2; f += v; X += g * x; Y += g * y; Z += g * z; }
     const g2 = X * X + Y * Y + Z * Z; if (!f || g2 < 1e-9) break;
-    if (step < 2) { const t = Math.max(-.02, Math.min(.02, f * Math.log(f) / Math.sqrt(g2))) / Math.sqrt(g2); V[i] += X * t; V[i + 1] += Y * t; V[i + 2] += Z * t; }
-    else { const l = Math.sqrt(g2); W[i] = X / l; W[i + 1] = Y / l; W[i + 2] = Z / l; }
-  }
+    if (step < 2) { const t = Math.max(-.02, Math.min(.02, f * Math.log(f) / Math.sqrt(g2))) / Math.sqrt(g2); V[i] += X * t / h[0]; V[i + 1] += Y * t / h[1]; V[i + 2] += Z * t / h[2]; }
+    else { const l = Math.sqrt(g2); W[i] = X / l * h[0]; W[i + 1] = Y / l * h[1]; W[i + 2] = Z / l * h[2]; }
+  } }
 }
 const BASE = { m: map.mains.map(m => [m.x, m.y, m.z, m.r]), s: map.subs.map(x => [x.x, x.y, x.z, x.r]) }; fill(BASE);
 let shape = BASE, was = BASE, goal = BASE, shift = 1;
@@ -592,9 +732,9 @@ function reshape() {
   L.forEach((a, i) => { for (let k = 0; k < 3; k++) G_AT[i][k] = was.at[i][k] + (goal.at[i][k] - was.at[i][k]) * e; scale[i] = was.sc[i] + (goal.sc[i] - was.sc[i]) * e; });
 }
 function takeShape() {
-  const g = shapeOf(S.person), all = S.focus === V; U.uFocus.value = S.sub < 0 && !all ? S.focus : 1000;
-  geo.attributes.aSide.array.set(all ? Float32Array.from(g.body, b => b >= 0 ? 1000 : -1000) : S.sub < 0 ? g.side : Float32Array.from(g.body, b => b === S.sub ? 1000 : -1000)); geo.attributes.aSide.needsUpdate = true;
-  if (g.at.every((p, i) => p.every((v, k) => Math.abs(v - goal.at[i][k]) < 1e-4))) { if (g.body.some((b, i) => b !== goal.body[i])) { goal = g; drawSkin(); } nameSubs(); return; }
+  const g = shapeOf(S.person), all = S.focus === V; U.uFocus.value = S.sub < 0 && !all ? S.focus : 1000; const same = (g.blobs || []).map(b => b.b).join() === (goal.blobs || []).map(b => b.b).join() && !!g.ticks === !!goal.ticks;
+  geo.attributes.aSide.array.set(S.art >= 0 ? new Float32Array(L.length).fill(-1000) : all ? Float32Array.from(g.body, b => b >= 0 ? 1000 : -1000) : S.sub < 0 ? g.side : Float32Array.from(g.body, b => b === S.sub ? 1000 : -1000)); geo.attributes.aSide.needsUpdate = true;
+  if (same && g.at.every((p, i) => p.every((v, k) => Math.abs(v - goal.at[i][k]) < 1e-4))) { if (g.body.some((b, i) => b !== goal.body[i])) { goal = g; drawSkin(); } goal.disc = g.disc; nameSubs(); return; }
   was = { ...shape, at: shape.at.map(p => p.slice()), sc: Float32Array.from(shape.sc) }; goal = g; shift = still ? 1 : 0; if (still) { reshape(); place(); moved(); }
   drawSkin(); nameSubs();
 }
@@ -676,7 +816,7 @@ const subs = map.subs.map((s, i) => { const el = document.createElement('span');
 PAIRS.forEach(([g, h], i) => { const el = document.createElement('span'); el.className = 's mix'; el.textContent = `${map.mains[g].name} + ${map.mains[h].name}`; $('#names').append(el); subs.push({ g, h, pair: i, el, w: el.offsetWidth, p: new THREE.Vector3(), r: 0 }); });
 const crossed = x => x.pair !== undefined ? x.h : S.mixed && links.some(l => l.k === pairKey(x.g, map.cross[x.i])) ? map.cross[x.i] : -1;
 const isIn = (a, g) => mainOf(a) === g || goal.side[a.n] === g;             // an album of two genres is in both
-const inNow = a => S.focus < 0 || (S.focus === V && S.sub < 0 ? scoped(a) : (S.sub < 0 ? isIn(a, S.focus) : goal.body[a.n] === S.sub));      // is this album drawn now
+const inNow = a => S.art >= 0 ? a.artist.n === S.art : S.focus < 0 || (S.focus === V && S.sub < 0 ? scoped(a) : (S.sub < 0 ? isIn(a, S.focus) : goal.body[a.n] === S.sub));      // is this album drawn now
 const inFocus = g => S.focus < 0 || S.focus === g, mainOf = a => map.subs[a.artist.sub].g, pct = v => v > 0 && v < .01 ? 'under 1%' : `${Math.round(v * 100)}%`;
 // how this feed is spread over the genres
 function countGenres() {
@@ -685,30 +825,56 @@ function countGenres() {
 }
 // opened up: how much of the genre each part is, and what else it belongs to
 /* a sub-genre open: its own name on top (press = back to the genre), a name on every ball */
-const subTop = document.createElement('button'); subTop.type = 'button'; subTop.className = 'g sub'; subTop.style.visibility = 'hidden'; subTop.addEventListener('click', () => S.sub < 0 ? setFocus(-1) : setSub(-1)); $('#names').append(subTop);
+const subTop = document.createElement('button'); subTop.type = 'button'; subTop.className = 'g sub'; subTop.style.visibility = 'hidden'; subTop.addEventListener('click', () => goUp()); $('#names').append(subTop);
 let artTags = [];
 const nameOf = b => b === PICKED ? S.scope.label : b < NS ? map.subs[b].name : PAIRS[b - NS].map(g => map.mains[g].name).join(' + ');
 function nameArts() {
-  artTags.forEach(x => x.el.remove()); artTags = []; subTop.style.visibility = 'hidden';
+  artTags.forEach(x => x.el.remove()); artTags = []; $('#discs').textContent = ''; paintKey(); subTop.style.visibility = 'hidden';
   if (S.focus === V && S.scope) { const p = S.pick, k = S.lists.today.length; subTop.innerHTML = `<small>${esc(p.sub ? p.w : p.tab)}</small>${esc(S.scope.label)}${k ? `<em>${k} albums</em>` : ''}`; subTop.setAttribute('aria-label', `${S.scope.label}, back to the whole map`); }
-  if (S.sub < 0) return;
-  const c = list().filter(x => goal.body[x.a.n] === S.sub);
-  subTop.innerHTML = `<small>‹ ${esc(map.mains[S.focus].name)}</small>${esc(nameOf(S.sub))}${c.length ? `<em>${c.length} of ${list().length}</em>` : ''}`; subTop.setAttribute('aria-label', `${nameOf(S.sub)}, back to ${map.mains[S.focus].name}`);
-  artTags = goal.blobs.map(b => { const el = document.createElement('span'), own = new Set(goal.blobs.filter(y => y.alb !== undefined).map(y => y.alb)), k = c.filter(x => b.alb !== undefined ? x.a.n === b.alb : b.arts.has(x.a.artist.n) && !own.has(x.a.n)).length; el.className = 's open who'; el.innerHTML = (b.alb !== undefined ? `<i>${esc(b.lead.name)}</i>` : esc(b.lead.name)) + (k ? `<em>${k} of ${list().length}</em>` : ''); el.style.opacity = 0; $('#names').append(el); return { el, b, w: el.offsetWidth, r: b.r, p: new THREE.Vector3() }; });
+  if (S.art >= 0) { nameRecords(); return; }
+  if (S.sub < 0 && !S.time) return;
+  const c = list().filter(x => S.sub < 0 ? inNow(x.a) : goal.body[x.a.n] === S.sub);
+  if (S.sub < 0 && S.focus >= 0 && S.focus !== V) { subTop.innerHTML = `<small>‹ All genres</small>${esc(map.mains[S.focus].name)}${c.length ? `<em>${c.length}${S.only ? ` album${c.length === 1 ? '' : 's'}` : ` of ${list().length}`}</em>` : ''}`; subTop.setAttribute('aria-label', `${map.mains[S.focus].name}, back to all genres`); }
+  if (S.sub >= 0) subTop.innerHTML = `<small>‹ ${esc(map.mains[S.focus].name)}</small>${esc(nameOf(S.sub))}${c.length ? `<em>${c.length}${S.only ? ` album${c.length === 1 ? '' : 's'}` : ` of ${list().length}`}</em>` : ''}`; if (S.sub >= 0) subTop.setAttribute('aria-label', `${nameOf(S.sub)}, back to ${map.mains[S.focus].name}`);
+  artTags = goal.blobs.map(b => { const el = document.createElement('span'), own = new Set(goal.blobs.filter(y => y.alb !== undefined).map(y => y.alb)), k = c.filter(x => b.mem ? b.mem.has(x.a.n) : b.alb !== undefined ? x.a.n === b.alb : b.arts.has(x.a.artist.n) && !own.has(x.a.n)).length; el.className = 's open who'; el.innerHTML = (b.alb !== undefined ? `<i>${esc(b.lead.name)}</i>` : esc(b.lead ? b.lead.name : S.focus < 0 ? map.mains[b.b].name : nameOf(b.b))) + (k ? `<em>${S.only ? k : `${k} of ${list().length}`}</em>` : ''); el.addEventListener('click', () => openBlob(b)); el.style.opacity = 0; $('#names').append(el); return { el, b, w: el.offsetWidth, r: b.r, p: new THREE.Vector3() }; });
+}
+// an artist's records: the cover in every ball, its name and year by it
+function nameRecords() {
+  const { a, shown, all, own, wait, failed } = goal.disc, you = S.who === 'eric', yours = own ? `${own} ${you ? 'yours' : 'theirs'}` : '', w = `record${all === 1 ? '' : 's'}`;
+  const says = S.only ? own ? yours : `None in ${you ? 'your' : 'their'} lists` : (shown < all ? `${shown} best known of ${all} ${w}` : `${all} ${w}`) + (yours ? ', ' + yours : '');
+  subTop.innerHTML = `<small>‹ ${esc(nameOf(S.sub))}</small>${esc(a.name)}<em>${wait ? 'Looking up the rest' : failed ? says + ', the rest didn’t load' : says}</em>`; subTop.setAttribute('aria-label', `${a.name}, back to ${nameOf(S.sub)}`);
+  artTags = goal.blobs.map(b => {
+    const el = document.createElement('span'), im = document.createElement('i'); el.className = 's open who'; el.innerHTML = `${esc(b.lead.name.length > 34 ? b.lead.name.slice(0, 32) + '…' : b.lead.name)}<em>${Math.floor(b.rec.at)}</em>`; el.style.opacity = 0; el.addEventListener('click', () => openBlob(b)); $('#names').append(el);
+    im.style.backgroundImage = `url("${cover(b.rec, 250)}")`; im.className = b.part ? 'yours' : ''; im.style.opacity = 0; $('#discs').append(im); return { el, im, b, w: el.offsetWidth, r: b.r, p: new THREE.Vector3() };
+  });
+}
+function placeRecords(on) {
+  const px = stage.h / 2 / Math.tan(cam.fov * Math.PI / 360), at = S.lists.today[now];
+  artTags.forEach(x => { if (!x.im) return; const d = cam.position.distanceTo(v3.set(...x.b.p)), [X, Y, z] = project(v3), w = x.b.r * 1.3 * px / d; x.im.style.opacity = on && shift === 1 && z < 1 ? 1 : 0; x.im.style.width = x.im.style.height = w.toFixed(1) + 'px'; x.im.style.transform = `translate(${(X - w / 2).toFixed(1)}px,${(Y - w / 2).toFixed(1)}px)`; x.im.style.zIndex = Math.round((20 - d) * 1000); x.im.classList.toggle('now', !!at && at.a.id === x.b.rec.id); });
+}
+function paintKey() {
+  const el = $('#key-blob'), my = S.who === 'eric' ? 'yours' : 'theirs'; el.hidden = S.focus < 0 && !S.time;
+  el.textContent = S.art >= 0 ? `${S.time ? '' : 'Joined in order of release. '}Bigger: more fans. Gold: ${my}` : S.time ? `Thicker: more ${S.only ? `of ${my}` : 'albums'} from then. Gold: ${my}` : 'Joined or gold line: shared fans';
 }
 function nameSubs() {
   nameArts();
   const o_body = goal.body || [];
   const of = new Map((S.sub < 0 && goal.blobs || []).map(x => [x.b, x]));
   subs.forEach(x => { const b = x.b = of.get(x.pair !== undefined ? NS + x.pair : x.i), n = x.pair !== undefined ? `${map.mains[x.g].name} + ${map.mains[x.h].name}` : map.subs[x.i].name;
-    const c = b ? list().filter(x => o_body[x.a.n] === b.b).length : 0, e = c ? `${c} of ${list().length}` : '';
+    const c = b ? list().filter(x => o_body[x.a.n] === b.b).length : 0, e = c ? S.only ? `${c}` : `${c} of ${list().length}` : '';
     x.el.innerHTML = esc(n) + (e ? `<em>${esc(e)}</em>` : ''); x.el.classList.toggle('open', !!b); x.w = x.el.offsetWidth; });
 }
 /* the axes stay put (Eric 12-29: moving, they were hard to read): their ends are fixed in space,
    outside every ball, and the word sits just past the end */
 function placeAxes(on, put, px) {
-  if (!on || S.focus < 0 || !goal.axes) { axisEls.forEach(x => { x.el.style.opacity = 0; }); return; }
+  yearEls.reduce((edge, x) => { const [X, Y, z] = project(v3.set(...x.p)), l = X - x.w / 2, ok = on && shift === 1 && z < 1 && (edge === null || Math.abs(X - edge) > x.w + 10); x.el.style.opacity = ok ? 1 : 0; x.el.style.transform = `translate(${l}px,${Y + 5}px)`; if (ok) put.push([l, Y + 5, x.w, 20]); return ok ? X : edge; }, null);
+  if (!on || !goal.axes) { axisEls.forEach(x => { x.el.style.opacity = 0; }); return; }
   axisEls.forEach(x => {
+    if (!x.p) { x.el.style.opacity = 0; return; }
+    if (goal.ticks) {                                                // over time: the mood words sit left of their own line, clear of the years and of each other (Eric 12-30: hard to read)
+      const [a, b] = goal.axes[x.k], e = x.k === 1 ? [.16, 1][x.e] : [.36, .9][x.e], [X, Y, z] = project(v3.set(...a.map((v, q) => v + (b[q] - v) * e))), l = X - x.w - 12, t = Y - 10;
+      x.el.style.transform = `translate(${l}px,${t}px)`; x.el.style.opacity = shift < 1 || z > 1 ? 0 : 1; put.push([l, t, x.w, 20]); return;
+    }
     const [ox, oy] = project(v3.set(...x.o)), [X, Y, z] = project(v3.set(...x.p)), d = Math.hypot(X - ox, Y - oy) || 1, u = (X - ox) / d, v = (Y - oy) / d, l = X + u * (x.w / 2 + 7) - x.w / 2, t = Y + v * 14 - 10;
     x.el.style.transform = `translate(${l}px,${t}px)`; x.el.style.opacity = shift < 1 || z > 1 ? 0 : 1; put.push([l, t, x.w, 20]);
   });
@@ -721,8 +887,8 @@ miniEnds.forEach((x, i) => { x.tx = svgEl('text'); x.tx.textContent = AXES[x.k][
 const miniDot = svgEl('circle', { r: 5.5 });
 const ARM = 38, arm = (k, s) => { miniAt.set(0, 0, 0).setComponent(k, s).applyQuaternion(miniQ); const d = Math.hypot(miniAt.x, miniAt.y), f = ARM * Math.min(1, d / .12) / (d || 1); return [miniAt.x * f, -miniAt.y * f, miniAt.z]; };      // all the same length on screen (Eric 12-29); only one pointing straight at you shrinks
 function drawMini() {
-  const on = S.focus >= 0 && !!goal.axes; if (on === miniEl.hasAttribute('hidden')) miniEl.toggleAttribute('hidden', !on); if (!on) return;
-  miniQ.copy(cam.quaternion).invert(); const put = [], m = S.focus === V && S.scope ? S.scope.mood : null; miniDot.style.display = m ? '' : 'none';
+  const on = !!goal.axes; miniEnds.forEach((x, i) => { const t = S.time && i < 2 ? ['Earlier', 'Later'][i] : AXES[x.k][i % 2]; if (x.tx.textContent !== t) x.tx.textContent = t; }); if (on === miniEl.hasAttribute('hidden')) miniEl.toggleAttribute('hidden', !on); if (!on) return;
+  miniQ.copy(cam.quaternion).invert(); const put = [], m = S.focus === V && S.scope && !S.time ? S.scope.mood : null; miniDot.style.display = m ? '' : 'none';
   if (m) { let X = 0, Y = 0; m.forEach((v, k) => { const [x, y] = arm(k, 1); X += x * (v - 5) / 5; Y += y * (v - 5) / 5; }); miniDot.setAttribute('cx', X.toFixed(1)); miniDot.setAttribute('cy', Y.toFixed(1)); put.push([X, Y, 7]); }
   miniEnds.map(x => { const [X, Y, Z] = arm(x.k, x.s); return { x, X, Y, Z }; }).sort((a, b) => b.Z - a.Z).forEach(({ x, X, Y, Z }) => {
     const f = (.62 + .38 * (Z + 1) / 2).toFixed(2), d = Math.hypot(X, Y) || 1e-6; let r = d + 12, tx, ty; const w = x.tx.textContent.length * 3.3 + 3;
@@ -736,26 +902,29 @@ function placeGenres(on) {
   // nearest first: what's in front keeps its name, what's behind gives way (Mixed: the biggest first, they cross)
   [...mains].sort((a, b) => S.mixed ? b.r - a.r : far(a.c) - far(b.c)).forEach(x => {
     if (S.focus === x.i && goal.axes) x.p.set(...goal.axes[1][1]); else x.p.copy(x.c).addScaledVector(up, x.r);
-    const [X, Y, z] = project(x.p), l = X - x.w / 2, t = Y - (S.focus < 0 ? 15 : 58), ok = on && S.sub < 0 && inFocus(x.i) && z < 1 && l > -x.w && l < stage.w && t > -30 && t < stage.h - 30 && !put.some(b => l < b[0] + b[2] + 4 && l + x.w + 4 > b[0] && t < b[1] + b[3] && t + 36 > b[1]);
+    const [X, Y, z] = project(x.p), l = X - x.w / 2, t = Y - (S.focus < 0 ? 15 : 58), ok = on && S.sub < 0 && !S.time && inFocus(x.i) && z < 1 && l > -x.w && l < stage.w && t > -30 && t < stage.h - 30 && !put.some(b => l < b[0] + b[2] + 4 && l + x.w + 4 > b[0] && t < b[1] + b[3] && t + 36 > b[1]);
     x.el.style.opacity = ok ? 1 : 0; x.el.style.visibility = ok ? '' : 'hidden'; x.el.style.transform = `translate(${l}px,${Math.max(4, t)}px)`;
     if (ok) put.push([l, Math.max(4, t), x.w, 36]);
   });
   const px = stage.h / 2 / Math.tan(cam.fov * Math.PI / 360);
   placeAxes(on, put, px);
-  const open = S.focus >= 0, deep = S.sub >= 0;                       // one genre: every part named, above its blob
+  const open = S.focus >= 0 || S.time, deep = S.sub >= 0 || S.time; if (S.art >= 0) placeRecords(on);                      // one genre: every part named, above its blob
   if (deep || S.focus === V) {
-    const w = subTop.offsetWidth, [X, Y] = project(v3.set(...goal.axes[1][1])), l = X - w / 2, t = Math.max(4, Y - 74), ok = on && shift === 1;
+   if (S.focus >= 0) {
+    const w = subTop.offsetWidth, [X, Y] = project(v3.set(...(goal.top || goal.axes[1][1]))), l = X - w / 2, t = Math.max(4, Y - 74), ok = on && shift === 1;
     subTop.style.visibility = ok ? '' : 'hidden'; subTop.style.transform = `translate(${l}px,${t}px)`; if (ok) put.push([l, t, w, 58]);
+   }
     if (deep) subs.forEach(x => { x.el.style.opacity = 0; x.el.style.pointerEvents = 'none'; }); if (deep) artTags.forEach(x => x.p.set(...x.b.p));
   }
   (deep ? shift === 1 ? artTags : [] : subs).sort((a, b) => open ? b.r - a.r : far(a.p) - far(b.p)).forEach(x => {
     const tall = open ? 32 : 18, r = x.r * px / cam.position.distanceTo(x.p), c = x.p.clone(); let l = 0, t = 0, ok = false;
-    for (const side of open && x.b ? [.8, -.8, 1.2, -1.2, 0] : [0]) {        // above its blob, or below, or wherever there's room
-    const [X, Y, z] = project(x.p.copy(c).addScaledVector(up, x.r * side)); l = X - x.w / 2; t = Y - (open ? 16 : 9);
+    for (const spot of x.b && x.b.spots || [null]) { if (ok) break; if (spot) c.set(...spot.p);      // a river: its thickest part, else wherever along it there's room
+    for (const side of open && x.b ? S.art >= 0 ? [-1.15, 1.15] : [.8, -.8, 1.2, -1.2, 0] : [0]) {        // above its blob, or below, or wherever there's room
+    const [X, Y, z] = project(x.p.copy(c).addScaledVector(up, (spot ? Math.max(spot.r, x.r * .3) : x.r) * side)); l = X - x.w / 2; t = Y - (open ? 16 : 9);
     ok = on && !S.path && (open ? !!x.b : x.w < r * 2.9) && z < 1 && l > 4 && l + x.w < stage.w - 4 && t > 4 && t < stage.h - tall && !put.some(b => l < b[0] + b[2] + 5 && l + x.w + 5 > b[0] && t < b[1] + b[3] + 2 && t + tall > b[1]);
     if (ok) break;
-    }
-    x.el.style.opacity = ok ? 1 : 0; x.el.style.transform = `translate(${l}px,${t}px)`; x.el.style.pointerEvents = ok && open && !deep ? 'auto' : 'none';
+    } }
+    x.el.style.opacity = ok ? 1 : 0; x.el.style.transform = `translate(${l}px,${t}px)`; x.el.style.pointerEvents = ok && open ? 'auto' : 'none';
     if (ok) put.push([l, t, x.w, tall - 1]);
   });
 }
@@ -882,7 +1051,7 @@ function paintHow() {
 $('#how').addEventListener('click', e => { if (e.target.closest('button')) viewPick(); });
 // the picked genre, sub-genre or vibe, open on the map
 function viewPick(fresh) {
-  const p = S.pick, c = S.scope; S.path = S.only = false; paintShow(); hideTip();
+  const p = S.pick, c = S.scope; S.path = S.only = false; S.art = -1; paintShow(); hideTip();
   if (!S.group && p) setGroup(1);
   S.focus = !p ? -1 : c && (c.wide || p.tab === 'Vibe') ? V : p.tab === 'Vibe' ? -1 : map.mains.findIndex(m => m.name === p.w); S.sub = p && p.tab === 'Genre' && p.sub && c && !c.wide ? PICKED : -1;
   if (!fresh) { paintSide(); run(true, true); if (S.focus < 0) goHome(); }
@@ -914,10 +1083,9 @@ function run(quick, keep) {
   if (steps) { lit1.set(lit0); U.uT.value = quick || still ? 99 : 0; when.fill(quick ? 0 : 99); if (quick || still) { lightStep(stage2.length); when.fill(0); stepNo = 99; } else { lightStep(0); stepNo = 0; last = STEPS * (stage2.length - 1) - .5; } }
   ['aFrom', 'aTo', 'aWhen'].forEach(x => { geo.attributes[x].needsUpdate = true; });
   takeShape(); drawLines(); countGenres();
-  if (S.focus >= 0 && !stay) goFocus(); paintGenre();
-  $('#key-blob').hidden = S.focus < 0;
+  if ((S.focus >= 0 || S.time) && !stay) goFocus(); paintGenre();
   $('#picks').textContent = '';
-  pickEls = list().slice(0, SHOW).map((x, i) => { const el = document.createElement('i'); el.style.backgroundImage = `url("${cover(x.a, 120)}")`; el.style.display = 'none'; $('#picks').append(el); return { el, p: new THREE.Vector3(...x.a.p), a: x.a, s: 0, box: null, i }; }).filter(p => { const ok = inNow(p.a); if (!ok) p.el.remove(); return ok; });
+  pickEls = list().slice(0, SHOW).map((x, i) => { const el = document.createElement('i'); el.style.backgroundImage = `url("${cover(x.a, 120)}")`; el.style.display = 'none'; $('#picks').append(el); return { el, p: new THREE.Vector3(...x.a.p), a: x.a, s: 0, box: null, i }; }).filter(p => { const ok = inNow(p.a) && S.art < 0; if (!ok) p.el.remove(); return ok; });
   hot = -1; t0 = clock; U.uT.value = still ? 99 : 0; pickAt = still ? -99 : quick ? .1 : last + .5;
   paintArts(); paintFeeds(); dealDeck(); paintNow(); followInfo(); paintBars();
 }
@@ -983,7 +1151,7 @@ const infoEl = $('#info'), infoRoom = () => { const u = parseFloat(getComputedSt
 function ties(a) {
   const you = S.who === 'eric', x = a.artist, own = S.person.artists, has = new Map(own.map(p => [p.a.n, p.w])), lib = you ? (on.has('youtube') ? YT : null) : LIB[S.who];
   const other = SEC[x.n], plays = (r, k) => !r ? '' : lib.plays === 0 ? r[3] ? `${r[3]} liked song${r[3] === 1 ? '' : 's'}${k}` : '' : r[1] >= 1 ? `${Math.round(r[1]).toLocaleString('en')} play${Math.round(r[1]) === 1 ? '' : 's'}${k}` : '';
-  const heard = lib ? [plays(lib.albums.find(r => r[0] === a.n), ' of this album'), plays(lib.artists.find(r => r[0] === x.n), ` of ${x.name}`)].filter(Boolean).join(', ') : '';
+  const heard = lib ? [a.disc ? '' : plays(lib.albums.find(r => r[0] === a.n), ' of this album'), plays(lib.artists.find(r => r[0] === x.n), ` of ${x.name}`)].filter(Boolean).join(', ') : '';
   const linked = own.filter(p => p.a !== x && (K.OUT[p.a.n].includes(x.n) || K.OUT[x.n].includes(p.a.n))).sort((p, q) => q.w - p.w).map(p => p.a);
   return [
     [`Fans also like`, K.OUT[x.n].filter(n => !has.has(n)).map(n => A[n])],
@@ -994,7 +1162,7 @@ function ties(a) {
 }
 function showInfo(a) {
   if (!a) return; const t = ties(a);
-  infoEl.innerHTML = `${a.artist.fans ? `<p class="fans"><b>${short(a.artist.fans)}</b> fans on Deezer</p>` : ''}<div class="top"><img src="${cover(a, 250)}" alt=""><div><b>${esc(a.title)}</b><span>${esc(a.artist.name)}</span><span class="dim">${a.year ? a.year + ' · ' : ''}${short(a.fans)} album fans</span></div></div>`
+  infoEl.innerHTML = `${a.artist.fans ? `<p class="fans"><b>${short(a.artist.fans)}</b> fans on Deezer</p>` : ''}<div class="top"><img src="${cover(a, 250)}" alt=""><div><b>${esc(a.title)}</b><button type="button" class="by" data-art="${a.artist.n}" aria-label="${esc(a.artist.name)}, every album">${esc(a.artist.name)}</button><span class="dim">${a.year ? a.year + ' · ' : ''}${short(a.fans)} album fans</span></div></div>`
     + t.map(([k, v]) => `<p class="row"><i>${esc(k)}</i> ${v.map(y => typeof y === 'string' ? `<span>${esc(y)}</span>` : `<button type="button" data-n="${y.n}">${esc(y.name)}</button>`).join(' ')}</p>`).join('');
   infoEl.querySelectorAll('.row').forEach(r => {                     // three lines at most, then how many more
     const most = parseFloat(getComputedStyle(r).lineHeight) * 3 + 2, b = [...r.querySelectorAll('button')]; if (r.offsetHeight <= most || !b.length) return;
@@ -1017,7 +1185,7 @@ function placeInfo() {
   infoEl.style.right = (under ? 20 : Math.round(innerWidth - d.left + 18)) + 'px';
 }
 infoEl.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b) return; if (b.dataset.art) { setArt(+b.dataset.art); return; }
   const a = [...A[+b.dataset.n].albums].sort((p, q) => q.fans - p.fans)[0]; if (!a) return;
   showInfo(a); if (!S.path && !S.only && inNow(a)) flyTo(a);
 });
@@ -1044,15 +1212,16 @@ function under(e) {
 }
 /* one genre open: the ball under the pointer, the nearest if two */
 function ballAt(e) {
-  if (S.focus < 0 || S.sub >= 0 || !goal.blobs || shift < 1) return null;
+  if (!goal.blobs || shift < 1) return null;
   const r = canvas.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top, px = stage.h / 2 / Math.tan(cam.fov * Math.PI / 360);
-  return goal.blobs.map(b => { const d = cam.position.distanceTo(v3.set(...b.p)), [x, y] = project(v3); return { b, d, in: Math.hypot(x - X, y - Y) < b.r * 1.1 * px / d }; }).filter(x => x.in).sort((a, b) => a.d - b.d).map(x => x.b)[0] || null;
+  return goal.blobs.flatMap(b => (b.line || [b]).map(q => { const d = cam.position.distanceTo(v3.set(...q.p)), [x, y] = project(v3); return { b, d, in: Math.hypot(x - X, y - Y) < Math.max(5, q.r * 1.1 * px / d) }; })).filter(x => x.in).sort((a, b) => a.d - b.d).map(x => x.b)[0] || null;
 }
 subs.forEach(x => x.el.addEventListener('click', () => { if (x.b) setSub(x.b.b); }));
-addEventListener('keydown', e => { if (e.key !== 'Escape' || S.focus < 0) return; S.sub >= 0 ? setSub(-1) : setFocus(-1); });
+addEventListener('keydown', e => { if (e.key !== 'Escape' || S.focus < 0) return; goUp(); });
 let down = null;
 canvas.addEventListener('pointermove', e => {
   if (e.buttons) { hideTip(); return; }
+  if (S.art >= 0) { const b = ballAt(e); if (!b) { hideTip(); return; } canvas.classList.add('hit'); showTip(asAlbum(b.rec, A[S.art]), e.clientX, e.clientY, b.what ? { what: [b.what] } : null); return; }
   const h = under(e); if (!h) { hideTip(); canvas.classList.toggle('hit', !!ballAt(e)); return; }
   canvas.classList.add('hit'); setHot(h.i); showTip(h.a, e.clientX, e.clientY, list()[h.i]);
 });
@@ -1060,8 +1229,9 @@ canvas.addEventListener('pointerleave', hideTip);
 canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => {                       // press any album, on the whole map or in an open genre: it plays on the right
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
-  const h = under(e), b = ballAt(e); if (h) showInfo(h.a);
-  if (h) playFrom(h.a); else if (b) setSub(b.b);
+  const b = ballAt(e); if (S.art >= 0) { if (b) openBlob(b); return; }
+  const h = under(e); if (h) showInfo(h.a);
+  if (h) playFrom(h.a); else if (b) openBlob(b);
 });
 const feeds = $('#feeds');
 const liOf = e => e.target.closest('.feed li');
@@ -1167,17 +1337,32 @@ function flyTo(a, far = .55) {
 
 /* ONE GENRE ALONE (Eric 12-28: "pick by genre to see that genre bubble for u specifically") */
 function goFocus() {                                                  // face on, in the room beside the phone
-  const m = goal.m[S.focus], c = new THREE.Vector3(...m.slice(0, 3)), free = (stage.w - ($('#deck').offsetWidth + 20)) / stage.h, d = Math.max(goal.reach[1] * 1.2, goal.reach[0] * 1.12 / Math.max(.4, free)) / Math.tan(cam.fov * Math.PI / 360) + m[3] * .3;
-  orbit.autoRotate = !still; fly = { t: 0, a0: orbit.target.clone(), a1: c, c0: cam.position.clone(), c1: c.clone().add(new THREE.Vector3(.55, .3, 1).setLength(d)) };
+  const m = goal.c, c = new THREE.Vector3(...m.slice(0, 3)), free = (stage.w - ($('#deck').offsetWidth + 20)) / stage.h, d = Math.max(goal.reach[1] * 1.2, goal.reach[0] * 1.12 / Math.max(.4, free)) / Math.tan(cam.fov * Math.PI / 360) + m[3] * .3;
+  orbit.autoRotate = !still; fly = { t: 0, a0: orbit.target.clone(), a1: c, c0: cam.position.clone(), c1: c.clone().add(new THREE.Vector3(...(S.time ? [.3, .3, 1] : [.55, .3, 1])).setLength(d)) };
   if (still) { orbit.target.copy(fly.a1); cam.position.copy(fly.c1); fly = null; }
 }
 function setFocus(g) {
   if (g >= 0 && !S.group) setGroup(1);
   if (g >= 0 && S.path) { S.path = false; paintShow(); }
-  S.focus = g; S.sub = -1; hideTip(); paintSide(); run(true, true);
+  S.focus = g; S.sub = S.art = -1; hideTip(); paintSide(); run(true, true);
   if (g < 0) goHome();
 }
-function setSub(b) { if (S.focus === V && b >= 0) { if (b >= NS) return; S.focus = map.subs[b].g; } S.sub = b; hideTip(); run(true, true); }
+function setSub(b) { if (S.focus === V && b >= 0) { if (b >= NS) return; S.focus = map.subs[b].g; } S.sub = b; S.art = -1; hideTip(); run(true, true); }
+// one artist (n = their place in A), from anywhere: opens the sub-genre they're in first. -1 = back to it
+function setArt(n) {
+  if (n >= 0) {
+    const a = A[n]; if (!a.albums.length) return; if (!S.group) setGroup(1); if (S.path) { S.path = false; paintShow(); }
+    if (S.focus < 0 || S.focus === V || !a.albums.some(x => isIn(x, S.focus))) { S.focus = map.subs[a.sub].g; S.sub = a.sub; }
+  }
+  S.art = n; hideTip(); run(true, true);
+}
+const goUp = () => S.art >= 0 ? setArt(-1) : S.sub >= 0 && S.sub !== PICKED ? setSub(-1) : setFocus(-1);
+// a ball, a river or its name pressed: one step further in; a record plays
+function openBlob(b) {
+  if (S.art >= 0) { const a = asAlbum(b.rec, A[S.art]); showInfo(a); playFrom(a); }
+  else if (S.sub >= 0) b.alb !== undefined ? (showInfo(L[b.alb]), playFrom(L[b.alb])) : setArt(b.b);
+  else S.focus >= 0 ? setSub(b.b) : setFocus(b.b);
+}
 // far enough back that every bubble fits in the room beside the phone, whoever's shape it is
 function homeAt() {
   const wide = Math.max(...goal.m.slice(0, V).map(m => Math.hypot(m[0], m[2] * .5) + m[3])), free = (stage.w - ($('#deck').offsetWidth + 20) - 16) / stage.h;
@@ -1185,14 +1370,16 @@ function homeAt() {
   return h.setLength(Math.min(4.8, Math.max(h.length(), need)));
 }
 function goHome() {
+  if (S.time) { goFocus(); return; }
   orbit.autoRotate = !still;
   fly = { t: 0, a0: orbit.target.clone(), a1: new THREE.Vector3(), c0: cam.position.clone(), c1: S.group ? homeAt() : new THREE.Vector3(.3, .3, 2.5) };
   if (still) { orbit.target.copy(fly.a1); cam.position.copy(fly.c1); fly = null; }
 }
-function setGroup(g) {
-  S.group = morphTo = g; hideTip(); if (still) { morph = g; place(); geo.attributes.position.needsUpdate = true; drawLines(); }
-  goHome();
-  document.querySelectorAll('#group button').forEach(b => b.classList.toggle('on', +b.dataset.g === g));
+function setGroup(g) {                                             // 0 listeners, 1 genre, 2 over time
+  const t = g === 2, turn = t !== S.time; S.time = t; if (t) g = 1; if (!g) S.sub = S.art = -1;
+  S.group = morphTo = g; hideTip(); if (turn) { takeShape(); drawLines(); countGenres(); } if (still) { morph = g; place(); geo.attributes.position.needsUpdate = true; drawLines(); }
+  S.focus >= 0 && g ? goFocus() : goHome();
+  document.querySelectorAll('#group button').forEach(b => b.classList.toggle('on', +b.dataset.g === (t ? 2 : g)));
   if (!g && S.focus >= 0) setFocus(-1);
 }
 $('#show').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setShow(+b.dataset.o); });
@@ -1203,7 +1390,7 @@ function setShow(o) {                                              // the path i
   if (S.path && S.focus >= 0) setFocus(-1); else run(true, true);
 }
 $('#mixed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !!+b.dataset.m === S.mixed) return; S.mixed = !!+b.dataset.m; document.querySelectorAll('#mixed button').forEach(x => x.classList.toggle('on', x === b)); if (!S.group) setGroup(1); hideTip(); takeShape(); drawLines(); countGenres(); paintGenre(); paintSide(); S.focus < 0 ? goHome() : goFocus(); });
-$('#group').addEventListener('click', e => { const b = e.target.closest('button'); if (b && +b.dataset.g !== S.group) setGroup(+b.dataset.g); });
+$('#group').addEventListener('click', e => { const b = e.target.closest('button'); if (b && +b.dataset.g !== (S.time ? 2 : S.group)) setGroup(+b.dataset.g); });
 
 /* BARS (Eric 12-30: "can we turn this data cloud into a readable bar graph"): the same person
    and the same open genre as the cloud, counted. Genres = `share` / the balls' own parts, so
@@ -1225,11 +1412,12 @@ function paintBars() {
   };
   const card = (title, sub, rows) => cards.push(`<section><h3>${title}<small>${sub}</small></h3>${rows}</section>`);
 
+  if (S.art >= 0) { barRecords(row, card, cards); return; }
   // 1: the genres; one open: its sub-genres; one of those (or a picked one) open: its artists
   let l, what = 'Genres';
   if (!open) { const n = map.mains.reduce((t, m) => t + m.n, 0); l = map.mains.map((m, g) => ({ label: m.name, v: share ? share[g] : m.n / n, go: g, names: lead(A.filter(a => map.subs[a.sub].g === g || (SEC[a.n] && SEC[a.n].h === g))) })); }
   else if (S.sub < 0 && goal.blobs) { what = 'Sub-genres'; const n = goal.blobs.reduce((t, b) => t + b.n, 0); l = goal.blobs.map(b => ({ label: b.b >= NS && b.b !== PICKED && S.focus !== V ? '+ ' + PAIRS[b.b - NS].filter(g => g !== S.focus).map(g => map.mains[g].name).join(' + ') : nameOf(b.b), v: any ? b.part : b.n / n, go: b.b, names: lead([...b.arts].map(i => A[i])) })); }
-  else { what = 'Artists'; l = here.map(a => ({ label: a.name, v: w[a.n] / all, names: map.subs[a.sub].name })); }
+  else { what = 'Artists'; l = here.map(a => ({ label: a.name, v: w[a.n] / all, go: a.n, names: map.subs[a.sub].name })); }
   l = tidy(l.filter(x => x.v > 0)); const rest = l.slice(TOP_BARS); l = l.slice(0, TOP_BARS); const other = rest.reduce((t, x) => t + x.v, 0), most = Math.max(other, ...l.map(x => x.v));
   card(what, `% of ${of}`, l.length ? l.map(x => row(x.label, x.v, most, pct(x.v), x.names, x.go)).join('') + (rest.length ? row(`${rest.length} more`, other, most, pct(other), rest.slice(0, 5).map(x => x.label).join(', ')) : '') : '<p>Nothing of theirs in here.</p>');
 
@@ -1252,6 +1440,13 @@ function paintBars() {
   const h = `<header>${up}</header><div class="cards">${cards.join('')}</div>`;
   if (barsEl._h !== h) { const f = barsEl.contains(document.activeElement); barsEl._h = h; barsEl.innerHTML = h; if (f) { const b = barsEl.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
 }
+// one artist: their records by fans, and how many came out when
+function barRecords(row, card, cards) {
+  const l = goal.blobs.map(b => ({ b, r: b.rec })), top = [...l].sort((p, q) => q.r.fans - p.r.fans), most = top.length ? top[0].r.fans : 1, by = new Map(); l.forEach(x => { const y = Math.floor(x.r.at / 5) * 5; by.set(y, [...(by.get(y) || []), x.b.lead.name]); });
+  card('Records', 'fans on Deezer, press one to play it', top.length ? top.slice(0, 14).map(x => row(x.b.lead.name, x.r.fans, most, short(x.r.fans), `${Math.floor(x.r.at)}${x.b.what ? ', ' + x.b.what : ''}`, goal.blobs.indexOf(x.b))).join('') : '<p>Nothing of theirs in here.</p>');
+  const ys = [...by.keys()].sort((p, q) => p - q), hi = Math.max(1, ...[...by.values()].map(v => v.length)); if (ys.length) { const rows = []; for (let y = ys[0]; y <= ys[ys.length - 1]; y += 5) { const v = by.get(y) || []; rows.push(row(`${y} to ${y + 4}`, v.length, hi, String(v.length), v.slice(0, 5).join(', '))); } card('Over time', 'records', rows.join('')); }
+  const h = `<header><button type="button" class="up" data-up>${esc(nameOf(S.sub))}</button><h2>${esc(A[S.art].name)}</h2></header><div class="cards">${cards.join('')}</div>`; if (barsEl._h !== h) { barsEl._h = h; barsEl.innerHTML = h; }
+}
 function setBars(on) {
   if (S.bars === on) return; S.bars = on; hideTip(); document.body.classList.toggle('bars', on); barsEl.hidden = !on;
   document.querySelectorAll('#view button').forEach(b => { b.classList.toggle('on', !!+b.dataset.b === on); b.setAttribute('aria-pressed', !!+b.dataset.b === on); });
@@ -1259,8 +1454,8 @@ function setBars(on) {
 }
 $('#view').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setBars(!!+b.dataset.b); });
 barsEl.addEventListener('click', e => {
-  if (e.target.closest('[data-up]')) { S.sub >= 0 && S.sub !== PICKED && S.focus !== V ? setSub(-1) : setFocus(-1); return; }
-  const b = e.target.closest('[data-go]'); if (b) S.focus < 0 ? setFocus(+b.dataset.go) : setSub(+b.dataset.go);
+  if (e.target.closest('[data-up]')) { goUp(); return; }
+  const b = e.target.closest('[data-go]'), g = b && +b.dataset.go; if (b) S.art >= 0 ? openBlob(goal.blobs[g]) : S.focus < 0 ? setFocus(g) : S.sub < 0 ? setSub(g) : setArt(g);
 });
 function barTip(e) {
   const b = e.target.closest('[data-i]'); if (!b) { tip.hidden = true; return; } const x = barTips[b.dataset.i], r = b.getBoundingClientRect();
@@ -1287,10 +1482,11 @@ function paintSide() {
    12-29: no heading). With a genre or a sub-genre open, only the ones in it. */
 const MANY = 120;
 function paintArts() {
-  const p = S.person, el = $('#arts'), l = p.artists.filter(x => inNow(x.a.albums[0]));
-  const h = l.slice(0, MANY).map(x => `<span>${esc(x.a.name)}</span>`).join('') + (S.focus < 0 && l.length < MANY ? p.via.map(x => `<span class="off" title="Not on the map">${esc(x.name)}</span>`).join('') : '');
+  const p = S.person, el = $('#arts'), l = p.artists.filter(x => S.art >= 0 ? x.a.albums.some(a => goal.body[a.n] === S.sub) : inNow(x.a.albums[0]));
+  const h = l.slice(0, MANY).map(x => `<button type="button" data-n="${x.a.n}" class="${x.a.n === S.art ? 'on' : ''}">${esc(x.a.name)}</button>`).join('') + (S.focus < 0 && l.length < MANY ? p.via.map(x => `<span class="off" title="Not on the map">${esc(x.name)}</span>`).join('') : '');
   if (el._h !== h) { el._h = h; el.innerHTML = h; el.scrollTop = 0; } el.hidden = !h; fadeArts();
 }
+$('#arts').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setArt(+b.dataset.n === S.art ? -1 : +b.dataset.n); });
 function fadeArts() { const el = $('#arts'); el.classList.toggle('l', el.scrollTop > 2); el.classList.toggle('r', el.scrollTop + el.clientHeight < el.scrollHeight - 2); }      // more above / below: that end fades
 $('#arts').addEventListener('scroll', fadeArts, { passive: true });
 function choose(id) {
@@ -1441,13 +1637,13 @@ function frame(ms) {
   if (S.scope && stepNo >= 0 && stepNo < stage2.length - 1 && U.uT.value >= STEPS * (stepNo + 1)) { stepNo++; if (stepNo < stage2.length - 1) lightStep(stepNo); }
   if (S.scope) { const k = stepNo; if (paintHow.k !== k || paintHow.el !== $('#how').lastChild) { paintHow.k = k; paintHow.el = $('#how').lastChild; document.querySelectorAll('#how p:not(.got)').forEach((p, i) => p.classList.toggle('on', i <= k)); } }
   drawMini();
-  orbit.autoRotateSpeed = S.path ? .3 : S.focus < 0 ? .45 : .6 * Math.cos(clock * .14);   // one genre sways, so dark stays left and bright right; drag to go round it
-  if (skin && goal.blobs) { skin.material.uniforms.uD.value = cam.position.distanceTo(orbit.target); skin.material.uniforms.uR.value = goal.m[S.focus][3]; }
-  axisLines.material.opacity = S.focus < 0 ? 0 : .38 * Math.max(0, shift * 2.5 - 1.5);
-  farLines.material.opacity = axisLines.material.opacity * 1.1;
-  if (skin) skin.material.uniforms.uA.value = S.focus < 0 ? 0 : Math.max(0, shift * 2.5 - 1.5) * Math.max(0, morph * 4 - 3);
+  orbit.autoRotateSpeed = S.path ? .3 : S.time ? .3 * Math.cos(clock * .14) : S.focus < 0 ? .45 : .6 * Math.cos(clock * .14);   // one genre sways, so dark stays left and bright right; drag to go round it
+  if (skin && goal.blobs) { skin.material.uniforms.uD.value = cam.position.distanceTo(orbit.target); skin.material.uniforms.uR.value = goal.c[3]; }
+  axisLines.material.opacity = !goal.axes ? 0 : (S.time ? .75 : .38) * Math.max(0, shift * 2.5 - 1.5);
+  farLines.material.opacity = axisLines.material.opacity * (S.time ? .55 : 1.1); yearLines.material.opacity = axisLines.material.opacity * .28;
+  if (skin) skin.material.uniforms.uA.value = !goal.blobs ? 0 : Math.max(0, shift * 2.5 - 1.5) * Math.max(0, morph * 4 - 3) * (S.time && S.art < 0 ? 1.5 : 1);
   U.uFloor.value = .3 + .16 * morph;
-  rings.children.forEach((l, i) => { const m = shape.m[i]; l.position.set(m[0], m[1], m[2]); l.scale.setScalar(m[3]); l.visible = S.focus < 0; l.quaternion.copy(cam.quaternion); l.material.opacity = Math.max(0, morph * 4 - 3) * Math.max(.25, Math.min(1, 1.9 - cam.position.distanceTo(l.position) * .42)); }); rings.visible = morph > .75;
+  rings.children.forEach((l, i) => { const m = shape.m[i]; l.position.set(m[0], m[1], m[2]); l.scale.setScalar(m[3]); l.visible = S.focus < 0 && !S.time; l.quaternion.copy(cam.quaternion); l.material.opacity = Math.max(0, morph * 4 - 3) * Math.max(.25, Math.min(1, 1.9 - cam.position.distanceTo(l.position) * .42)); }); rings.visible = morph > .75;
   pickEls.forEach(p => p.p.set(...p.a.p));
   orbit.update(dt); cam.updateMatrixWorld();
   const done = landed();
@@ -1474,4 +1670,4 @@ function frame(ms) {
 base = known('eric'); S.person = yours(); paintSide(); run(false); goHome();
 requestAnimationFrame(frame);
 placeMissing();
-window.__algo = { shape: () => ({ now: shape, base: BASE, share, APART, tie, links, goal }), shapeOf, gOf: i => mainOf(L[i]), S, K, run, choose, setFocus, setSub, setShow, setPick, viewPick, playFrom, moodL, moodA, rated, ratedAlb, scopeOf, because, VIBE, vibes, U, cam, orbit };
+window.__algo = { shape: () => ({ now: shape, base: BASE, share, APART, tie, links, goal }), shapeOf, gOf: i => mainOf(L[i]), S, K, run, choose, setFocus, setSub, setArt, setGroup, discOf, openBlob, setShow, setPick, viewPick, playFrom, moodL, moodA, rated, ratedAlb, scopeOf, because, VIBE, vibes, U, cam, orbit };
